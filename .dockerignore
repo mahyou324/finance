@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+dist/
+.data/
+*.tsbuildinfo
+.env.local
+.env.production
+.git/
+__pycache__/
+*.pyc
+.vite/

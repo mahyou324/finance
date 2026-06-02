@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forsa-config
+  namespace: forsa
+data:
+  FORSA_API_PORT: "9003"
+  NODE_ENV: production
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: forsa-secrets
+  namespace: forsa
+type: Opaque
+stringData:
+  JWT_SECRET: "change-this-to-a-secure-random-string-at-least-32-chars"
+  JWT_REFRESH_SECRET: "change-this-to-another-secure-random-string"
+  SMTP_HOST: ""
+  SMTP_PORT: "587"
+  SMTP_USER: ""
+  SMTP_PASS: ""

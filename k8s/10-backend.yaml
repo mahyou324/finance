@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forsa-backend
+  namespace: forsa
+  labels:
+    app: forsa-backend
+    app.kubernetes.io/name: forsa-finance
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: forsa-backend
+  template:
+    metadata:
+      labels:
+        app: forsa-backend
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: backend
+          image: forsa-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 9003
+              name: http
+          envFrom:
+            - configMapRef:
+                name: forsa-config
+            - secretRef:
+                name: forsa-secrets
+          env:
+            - name: FORSA_API_PORT
+              value: "9003"
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: forsa-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forsa-backend
+  namespace: forsa
+  labels:
+    app: forsa-backend
+spec:
+  type: ClusterIP
+  ports:
+    - port: 9003
+      targetPort: http
+      name: http
+  selector:
+    app: forsa-backend
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: forsa-data
+  namespace: forsa
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

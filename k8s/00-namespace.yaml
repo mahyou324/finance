@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: forsa
+  labels:
+    app.kubernetes.io/name: forsa-finance
+    app.kubernetes.io/part-of: erp

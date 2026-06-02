@@ -1,0 +1,106 @@
+name: Forsa Finance CI/CD
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: 20
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: finance/package-lock.json
+      - run: npm ci
+        working-directory: finance
+      - run: npm run typecheck
+        working-directory: finance
+
+  backend-typecheck:
+    name: Backend Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: finance/backend/package-lock.json
+      - run: npm ci
+        working-directory: finance/backend
+      - run: npx tsc --noEmit
+        working-directory: finance/backend
+
+  test:
+    name: Tests
+    needs: [typecheck, backend-typecheck]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: finance/package-lock.json
+      - run: npm ci
+        working-directory: finance
+      - run: npm test
+        working-directory: finance
+
+  build:
+    name: Build
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: finance/package-lock.json
+      - run: npm ci
+        working-directory: finance
+      - run: npm run build
+        working-directory: finance
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: finance/out
+
+  backend-build:
+    name: Backend Build
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: finance/backend/package-lock.json
+      - run: npm ci
+        working-directory: finance/backend
+      - run: npm run build
+        working-directory: finance/backend
+
+  deploy-docker:
+    name: Deploy (Docker)
+    if: github.ref == 'refs/heads/main'
+    needs: [build, backend-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker images
+        run: |
+          docker compose -f finance/docker-compose.yml build
+      - name: Save and upload images (placeholder)
+        run: echo "Docker images built. Push to registry in production setup."

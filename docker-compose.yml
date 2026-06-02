@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: forsa-backend
+    restart: unless-stopped
+    ports:
+      - "9003:9003"
+    volumes:
+      - forsa_data:/app/data
+    environment:
+      - FORSA_API_PORT=9003
+      - JWT_SECRET=${JWT_SECRET:-forsa-prod-change-this-secret}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-forsa-prod-change-this-refresh-secret}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9003/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=http://localhost:9003
+    container_name: forsa-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  forsa_data:
