@@ -30,6 +30,7 @@ function PortalPageInner() {
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<any>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [documents, setDocuments] = useState<any[]>([]);
 
   const [loginForm, setLoginForm] = useState({ email: searchParams.get('email') || '', code: '' });
 
@@ -39,6 +40,7 @@ function PortalPageInner() {
     if (s) {
       const inv = getPortalInvoices(s.entityId, s.portalType);
       setInvoices(inv);
+      setDocuments(getPortalDocuments(s.entityId));
       setSummary(getPortalSummary(s.entityId, s.portalType));
     }
     setLoading(false);
@@ -51,6 +53,7 @@ function PortalPageInner() {
       setSession(result.session);
       const inv = getPortalInvoices(result.session.entityId, result.session.portalType);
       setInvoices(inv);
+      setDocuments(getPortalDocuments(result.session.entityId));
       setSummary(getPortalSummary(result.session.entityId, result.session.portalType));
       toast({ title: 'Connexion réussie' });
     } else {
@@ -127,8 +130,23 @@ function PortalPageInner() {
               ))
             }
           </TabsContent>
-          <TabsContent value="documents">
-            <Card><CardContent className="p-6 text-center text-xs text-muted-foreground"><Eye className="h-8 w-8 mx-auto mb-2 opacity-30" />Documents partagés avec vous apparaîtront ici</CardContent></Card>
+          <TabsContent value="documents" className="space-y-2">
+            {documents.length === 0 ? <Card><CardContent className="p-6 text-center text-xs text-muted-foreground"><Eye className="h-8 w-8 mx-auto mb-2 opacity-30" />Aucun document partagé</CardContent></Card> :
+              documents.map((doc, i) => (
+                <Card key={doc.id || i} className="border-primary/10">
+                  <CardContent className="p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-5 w-5 text-primary shrink-0" />
+                      <div>
+                        <p className="text-xs font-medium">{doc.name || doc.titre || `Document ${i + 1}`}</p>
+                        <p className="text-[9px] text-muted-foreground">{doc.type || doc.categorie || 'Document'}</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-[9px]">{doc.status || 'disponible'}</Badge>
+                  </CardContent>
+                </Card>
+              ))
+            }
           </TabsContent>
         </Tabs>
       </div>

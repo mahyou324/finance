@@ -11,8 +11,8 @@ env:
   NODE_VERSION: 20
 
 jobs:
-  typecheck:
-    name: Typecheck
+  validate:
+    name: Validate (lint + typecheck + tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,11 +23,11 @@ jobs:
           cache-dependency-path: finance/package-lock.json
       - run: npm ci
         working-directory: finance
-      - run: npm run typecheck
+      - run: npm run validate
         working-directory: finance
 
-  backend-typecheck:
-    name: Backend Typecheck
+  backend-validate:
+    name: Backend Validate (typecheck + tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,36 +39,6 @@ jobs:
       - run: npm ci
         working-directory: finance/backend
       - run: npx tsc --noEmit
-        working-directory: finance/backend
-
-  test:
-    name: Tests Frontend
-    needs: [typecheck, backend-typecheck]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: finance/package-lock.json
-      - run: npm ci
-        working-directory: finance
-      - run: npm test
-        working-directory: finance
-
-  backend-test:
-    name: Tests Backend
-    needs: [backend-typecheck]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: finance/backend/package-lock.json
-      - run: npm ci
         working-directory: finance/backend
       - run: npm test
         working-directory: finance/backend
@@ -90,7 +60,7 @@ jobs:
 
   build:
     name: Build
-    needs: [test, backend-test]
+    needs: [validate, backend-validate]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +79,7 @@ jobs:
 
   backend-build:
     name: Backend Build
-    needs: [test, backend-test]
+    needs: [validate, backend-validate]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

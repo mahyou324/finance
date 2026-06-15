@@ -13,36 +13,37 @@ import { localDatabase } from '@/lib/database';
 import { STOCK_CONFIG } from '@/lib/config';
 import { ForzaAIDashboard } from '@/components/dashboard/forza-ai-dashboard';
 import { KpiCard } from '@/components/dashboard/kpi-card';
+import { toDashboardInvoice, toDashboardEmployee, toDashboardProduct } from '@/lib/seed-mapper';
+import type { DashboardInvoice, DashboardEmployee, DashboardProduct } from '@/lib/seed-mapper';
+import type { DbClient, DbCrmLead, DbPurchaseOrder, DbProject, DbEmployee, DbProduct, DbInvoice } from '@/types/database';
 
 const MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
 function fm(v: number) { return new Intl.NumberFormat('fr-DZ', { style: 'currency', currency: 'DZD', minimumFractionDigits: 0 }).format(v); }
 function fmn(v: number) { return new Intl.NumberFormat('fr-DZ').format(v); }
 function pct(v: number) { return `${v.toFixed(1)}%`; }
-function normalizeStatus(s: string): string {
-  const map: Record<string, string> = { 'payée': 'Payée', 'en_retard': 'En retard', 'en_attente': 'En attente', 'brouillon': 'Brouillon', 'annulée': 'Annulée', 'impayée': 'Impayée', 'due': 'En attente', 'sent': 'Envoyée', 'paid': 'Payée', 'cancelled': 'Annulée', 'draft': 'Brouillon' };
-  return map[s.toLowerCase().replace(/ /g, '_')] || s;
-}
 
 const chartConfig = { revenue: { label: 'Revenu', color: 'hsl(var(--chart-1))' }, expenses: { label: 'Dépenses', color: 'hsl(var(--chart-2))' }, profit: { label: 'Profit', color: 'hsl(var(--chart-3))' } } satisfies ChartConfig;
 
 export default function DashboardPage() {
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [employees, setEmployees] = useState<any[]>([]);
-  const [products, setProducts] = useState<any[]>([]);
-  const [clients, setClients] = useState<any[]>([]);
-  const [leads, setLeads] = useState<any[]>([]);
-  const [purchaseOrders, setPurchaseOrders] = useState<any[]>([]);
-  const [projects, setProjects] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<DashboardInvoice[]>([]);
+  const [employees, setEmployees] = useState<DashboardEmployee[]>([]);
+  const [products, setProducts] = useState<DashboardProduct[]>([]);
+  const [clients, setClients] = useState<DbClient[]>([]);
+  const [leads, setLeads] = useState<DbCrmLead[]>([]);
+  const [purchaseOrders, setPurchaseOrders] = useState<DbPurchaseOrder[]>([]);
+  const [projects, setProjects] = useState<DbProject[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = () => {
-      const raw = localDatabase.getTable('invoices') as any[];
-      setInvoices(raw.map((i: any) => ({ ...i, status: normalizeStatus(i.status) })));
-      setEmployees(localDatabase.getTable('employees'));
-      setProducts(localDatabase.getTable('products')); setClients(localDatabase.getTable('clients'));
-      setLeads(localDatabase.getTable('crm_leads')); setPurchaseOrders(localDatabase.getTable('purchase_orders'));
-      setProjects(localDatabase.getTable('projects')); setLoading(false);
+      setInvoices((localDatabase.getTable('invoices') as DbInvoice[]).map(toDashboardInvoice));
+      setEmployees((localDatabase.getTable('employees') as DbEmployee[]).map(toDashboardEmployee));
+      setProducts((localDatabase.getTable('products') as DbProduct[]).map(toDashboardProduct));
+      setClients(localDatabase.getTable('clients'));
+      setLeads(localDatabase.getTable('crm_leads'));
+      setPurchaseOrders(localDatabase.getTable('purchase_orders'));
+      setProjects(localDatabase.getTable('projects'));
+      setLoading(false);
     };
     load(); window.addEventListener('forsa-db-changed', load);
     return () => window.removeEventListener('forsa-db-changed', load);
