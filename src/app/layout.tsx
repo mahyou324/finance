@@ -33,15 +33,16 @@ export const metadata: Metadata = {
     icon: '/icon-192.svg',
     apple: '/icon-512.svg',
   },
+  other: {
+    'mobile-web-app-capable': 'yes',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' ws: wss: http://localhost:9003; font-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'",
+  },
   appleWebApp: {
     capable: true,
     title: 'Forsa Finance',
     statusBarStyle: 'black-translucent',
   },
   applicationName: 'Forsa Finance',
-  other: {
-    'mobile-web-app-capable': 'yes',
-  },
 };
 
 export const viewport: Viewport = {
@@ -63,6 +64,7 @@ export default function RootLayout({
   return (
     <html lang="fr" className="dark" suppressHydrationWarning>
       <body className={cn('font-sans antialiased min-h-screen bg-background bg-gradient-to-br from-background via-background/95 to-secondary/30 selection:bg-primary/30 transition-colors duration-300', fontSans.variable, fontMono.variable, fontArabic.variable)}>
+
         <AuthProvider>
           <LanguageProvider>
             <ElectronProvider>

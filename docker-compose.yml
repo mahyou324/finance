@@ -13,8 +13,8 @@ services:
       - forsa_data:/app/data
     environment:
       - FORSA_API_PORT=9003
-      - JWT_SECRET=${JWT_SECRET:-forsa-prod-change-this-secret}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-forsa-prod-change-this-refresh-secret}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USER=${SMTP_USER:-}

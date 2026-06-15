@@ -42,7 +42,7 @@ jobs:
         working-directory: finance/backend
 
   test:
-    name: Tests
+    name: Tests Frontend
     needs: [typecheck, backend-typecheck]
     runs-on: ubuntu-latest
     steps:
@@ -57,9 +57,40 @@ jobs:
       - run: npm test
         working-directory: finance
 
+  backend-test:
+    name: Tests Backend
+    needs: [backend-typecheck]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: finance/backend/package-lock.json
+      - run: npm ci
+        working-directory: finance/backend
+      - run: npm test
+        working-directory: finance/backend
+
+  security-audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm audit --audit-level=high
+        working-directory: finance
+        continue-on-error: true
+      - run: npm audit --audit-level=high
+        working-directory: finance/backend
+        continue-on-error: true
+
   build:
     name: Build
-    needs: [test]
+    needs: [test, backend-test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,7 +109,7 @@ jobs:
 
   backend-build:
     name: Backend Build
-    needs: [test]
+    needs: [test, backend-test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

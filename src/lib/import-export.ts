@@ -1,5 +1,6 @@
 import { localDatabase } from './database';
 import type { DatabaseRecord } from './storage/types';
+import { read, utils } from 'xlsx';
 
 export interface ImportMapping {
   tableField: string;
@@ -108,7 +109,6 @@ export function parseCSV(text: string): string[][] {
 }
 
 export function parseExcelBinary(data: ArrayBuffer): string[][] {
-  const { read, utils } = require('xlsx');
   const workbook = read(data, { type: 'array' });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   return utils.sheet_to_json(sheet, { header: 1 }) as string[][];

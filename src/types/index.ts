@@ -46,7 +46,7 @@ export interface CompanySettings {
   currency: string;
   timezone: string;
   date_format: string;
-  language: 'fr' | 'ar' | 'en';
+  language: 'fr' | 'ar';
   fiscal_year_start: string;
   tax_settings: TaxSettings;
   payroll_settings: PayrollSettings;
@@ -246,7 +246,7 @@ export interface PayslipItem {
 
 // Tax Declaration types
 export interface TaxDeclaration extends BaseEntity {
-  type: 'tva' | 'irg' | 'g50' | 'das';
+  type: 'tva' | 'irg' | 'g50' | 'das' | 'ibs' | 'tap';
   period_start: string;
   period_end: string;
   status: 'draft' | 'submitted' | 'approved';
@@ -254,6 +254,67 @@ export interface TaxDeclaration extends BaseEntity {
   submission_date?: string;
   company_id: string;
   data: Record<string, any>;
+}
+
+// Lettrage comptable types
+export interface LettrageEntry {
+  id: string;
+  compteCode: string;
+  compteNom: string;
+  ecrituresIds: string[];
+  montant: number;
+  date: string;
+  type: 'client' | 'fournisseur' | 'compte';
+  reference: string;
+  userId: string;
+  userName: string;
+}
+
+// Relance client types
+export interface RelanceClient {
+  id: string;
+  clientId: string;
+  clientName: string;
+  factureReference: string;
+  montantDu: number;
+  joursRetard: number;
+  niveau: 'amiable' | 'mise_en_demeure' | 'contentieux';
+  statut: 'planifiee' | 'envoyee' | 'payee';
+  dateEnvoi: string | null;
+}
+
+// Entrepot types
+export interface Entrepot extends BaseEntity {
+  code: string;
+  nom: string;
+  adresse: string;
+  responsable: string;
+  actif: boolean;
+  company_id: string;
+}
+
+// Contrat de travail types
+export interface ContratTravail extends BaseEntity {
+  employeeId: string;
+  type: 'CDI' | 'CDD' | 'CTTA' | 'stage' | 'apprentissage';
+  statut: 'actif' | 'termine' | 'resilie';
+  dateDebut: string;
+  dateFin: string | null;
+  salaireBase: number;
+  poste: string;
+  company_id: string;
+}
+
+// Formation types
+export interface Formation extends BaseEntity {
+  employeeId: string;
+  titre: string;
+  organisme: string;
+  type: 'interne' | 'externe' | 'certification';
+  statut: 'planifiee' | 'en_cours' | 'terminee';
+  cout: number;
+  dureeHeures: number;
+  company_id: string;
 }
 
 // Bank and Treasury types
@@ -429,7 +490,7 @@ export interface InvoiceLineItem {
 
 /** @deprecated Utiliser Invoice (canonique) à la place */
 export interface DataInvoice {
-  id: number;
+  id: string | number;
   number: string;
   clientName: string;
   clientAddress: string;

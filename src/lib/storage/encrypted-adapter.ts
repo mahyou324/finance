@@ -2,7 +2,7 @@ import type { IStorageAdapter, DatabaseRecord, StorageStats } from './types';
 import { encryptAtRest, decryptAtRest } from '@/lib/security';
 import { logger } from '@/lib/logger';
 
-const SENSITIVE_TABLES = new Set(['employees', 'users', 'sessions', 'bank_accounts', 'bank_transactions', 'api_tokens', 'portal_access']);
+const SENSITIVE_TABLES = new Set(['employees', 'users', 'sessions', 'bank_accounts', 'bank_transactions', 'api_tokens', 'portal_access', 'payslips']);
 
 const SENSITIVE_FIELDS = new Set([
   'email', 'phone', 'address', 'salary', 'rib', 'iban', 'account_number',
@@ -49,31 +49,95 @@ function decryptRecord(record: Record<string, unknown>): Record<string, unknown>
   return out;
 }
 
-function encryptAtRestSync(plaintext: string): string {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const keyData = new TextEncoder().encode('forsa-finance-encryption-key-v1');
-  const keyBytes = new Uint8Array(32);
-  for (let i = 0; i < keyData.length; i++) keyBytes[i % 32] ^= keyData[i];
+let syncKeyBytes: Uint8Array | null = null;
 
+function getSyncKeyBytes(): Uint8Array {
+  if (syncKeyBytes) return syncKeyBytes;
+  const material = getEncryptionKeyMaterial();
+  const raw = Uint8Array.from(atob(material), c => c.charCodeAt(0));
+  syncKeyBytes = raw.length >= 32 ? raw : new Uint8Array(32).map((_, i) => raw[i % raw.length]);
+  return syncKeyBytes;
+}
+
+async function upgradeSyncKey(): Promise<void> {
+  const material = getEncryptionKeyMaterial();
+  const enc = new TextEncoder();
+  const keyData = await crypto.subtle.digest('SHA-256', enc.encode(material));
+  syncKeyBytes = new Uint8Array(keyData);
+}
+
+upgradeSyncKey();
+
+function getEncryptionKeyMaterial(): string {
+  if (typeof window !== 'undefined') {
+    let key = localStorage.getItem('forsa_encryption_key');
+    if (!key) {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      key = btoa(String.fromCharCode(...bytes));
+      localStorage.setItem('forsa_encryption_key', key);
+    }
+    return key;
+  }
+  return process.env.ENCRYPTION_KEY || 'forsa-finance-encryption-key-v1';
+}
+
+async function getAESKey(masterKey?: string): Promise<CryptoKey> {
+  const keyMaterial = masterKey || getEncryptionKeyMaterial();
+  const enc = new TextEncoder();
+  const keyData = await crypto.subtle.digest('SHA-256', enc.encode(keyMaterial));
+  return crypto.subtle.importKey('raw', keyData, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function encryptAtRestAsync(plaintext: string, masterKey?: string): Promise<string> {
+  const key = await getAESKey(masterKey);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+  const combined = new Uint8Array(iv.length + encrypted.byteLength);
+  combined.set(iv);
+  combined.set(new Uint8Array(encrypted), iv.length);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decryptAtRestAsync(ciphertext: string, masterKey?: string): Promise<string> {
+  try {
+    const key = await getAESKey(masterKey);
+    const combined = Uint8Array.from(atob(ciphertext), c => c.charCodeAt(0));
+    const iv = combined.slice(0, 12);
+    const data = combined.slice(12);
+    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+    return new TextDecoder().decode(decrypted);
+  } catch {
+    return ciphertext;
+  }
+}
+
+function encryptAtRestSync(plaintext: string): string {
+  const keyBytes = getSyncKeyBytes();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
   const combined = new Uint8Array(iv.length + plaintext.length);
   combined.set(iv);
   for (let i = 0; i < plaintext.length; i++) {
-    combined[12 + i] = plaintext.charCodeAt(i) ^ keyBytes[i % 32];
+    const ki = i % 32;
+    const counter = Math.floor(i / 32);
+    const mix = (keyBytes[ki] + counter + iv[ki % 12]) & 0xFF;
+    combined[12 + i] = plaintext.charCodeAt(i) ^ mix;
   }
   return btoa(String.fromCharCode(...combined));
 }
 
 function decryptAtRestSync(ciphertext: string): string {
   try {
+    const keyBytes = getSyncKeyBytes();
     const combined = Uint8Array.from(atob(ciphertext), c => c.charCodeAt(0));
-    const keyData = new TextEncoder().encode('forsa-finance-encryption-key-v1');
-    const keyBytes = new Uint8Array(32);
-    for (let i = 0; i < keyData.length; i++) keyBytes[i % 32] ^= keyData[i];
     const iv = combined.slice(0, 12);
     const data = combined.slice(12);
     const chars: number[] = [];
     for (let i = 0; i < data.length; i++) {
-      chars.push(data[i] ^ keyBytes[i % 32]);
+      const ki = i % 32;
+      const counter = Math.floor(i / 32);
+      const mix = (keyBytes[ki] + counter + iv[ki % 12]) & 0xFF;
+      chars.push(data[i] ^ mix);
     }
     return String.fromCharCode(...chars);
   } catch {

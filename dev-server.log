@@ -1,0 +1,97 @@
+﻿   Ôû▓ Next.js 15.3.8
+   - Local:        http://localhost:9002
+   - Network:      http://192.168.1.37:9002
+   - Environments: .env.local
+
+ Ô£ô Starting...
+ Ô£ô Ready in 4.5s
+ Ôùï Compiling / ...
+ Ô£ô Compiled / in 6.4s (967 modules)
+ Ô£ô Compiled in 1531ms (405 modules)
+ GET / 200 in 89ms
+ GET / 200 in 48ms
+ Ôùï Compiling /dashboard ...
+ Ô£ô Compiled /facturation in 13s (3078 modules)
+ GET / 200 in 12424ms
+ GET /auth/register 200 in 12455ms
+ GET /auth/login 200 in 12440ms
+ GET /facturation 200 in 12502ms
+ GET /dashboard 200 in 1632ms
+ GET /dashboard 200 in 1843ms
+ GET / 200 in 625ms
+ GET /facturation 200 in 874ms
+ Ôùï Compiling /ressources-humaines ...
+ Ô£ô Compiled /clients in 14.2s (3247 modules)
+ GET /stock 200 in 6099ms
+ GET /facturation 200 in 9937ms
+ GET /ressources-humaines 200 in 15852ms
+ GET /clients 200 in 3975ms
+ Ôùï Compiling /tresorerie ...
+ Ô£ô Compiled /tresorerie in 5.7s (3453 modules)
+ GET /fournisseurs 200 in 7365ms
+ GET /analyse 200 in 7181ms
+ GET /tresorerie 200 in 7080ms
+ GET /parametres 200 in 7203ms
+ Ôùï Compiling /fiscalite ...
+ Ô£ô Compiled /ged in 8.7s (3597 modules)
+ GET /ged 200 in 6370ms
+ GET /paie 200 in 9694ms
+ GET /comptabilite 200 in 6995ms
+ GET /fiscalite 200 in 9922ms
+ Ôùï Compiling /automatisation ...
+ Ô£ô Compiled /automatisation in 4.1s (3668 modules)
+ GET /api-management 200 in 5092ms
+ GET /anti-fraude 200 in 5134ms
+ GET /workflow 200 in 5153ms
+ GET /automatisation 200 in 5022ms
+ Ôùï Compiling /profile ...
+ Ô£ô Compiled /profile in 4.2s (3713 modules)
+ GET /offline 200 in 5114ms
+ GET /ai-status 200 in 4924ms
+ GET /profile 200 in 4926ms
+ GET /mises-a-jour 200 in 4896ms
+ Ôùï Compiling /auth/login ...
+ Ô£ô Compiled /auth/register in 14.1s (3731 modules)
+ GET /auth/login 200 in 15147ms
+ GET /auth/register 200 in 12846ms
+ GET /securite 200 in 15496ms
+ GET /analyse/bi 200 in 15184ms
+ GET /paie 200 in 669ms
+ GET /paie 200 in 860ms
+ GET / 200 in 2696ms
+ GET /dashboard 200 in 181ms
+ GET /auth/register 200 in 1186ms
+ GET / 200 in 1235ms
+ GET /auth/login 200 in 1446ms
+ GET /facturation 200 in 1545ms
+ GET /auth/register 200 in 1071ms
+ GET /dashboard 200 in 1697ms
+ GET / 200 in 1084ms
+ GET /facturation 200 in 1215ms
+ GET /ressources-humaines 200 in 652ms
+ GET /dashboard 200 in 336ms
+ GET /facturation 200 in 1905ms
+ GET /stock 200 in 1790ms
+ GET /clients 200 in 724ms
+ GET /fournisseurs 200 in 1166ms
+ GET /parametres 200 in 1291ms
+ GET /analyse 200 in 872ms
+ GET /tresorerie 200 in 835ms
+ GET /paie 200 in 783ms
+ GET /fiscalite 200 in 888ms
+ GET /comptabilite 200 in 874ms
+ GET /ged 200 in 890ms
+ GET /workflow 200 in 921ms
+ GET /anti-fraude 200 in 849ms
+ GET /api-management 200 in 518ms
+ GET /automatisation 200 in 935ms
+ GET /offline 200 in 769ms
+ GET /profile 200 in 907ms
+ GET /ai-status 200 in 732ms
+ GET /mises-a-jour 200 in 965ms
+ GET /analyse/bi 200 in 933ms
+ GET /securite 200 in 950ms
+ GET /auth/register 200 in 502ms
+ GET /auth/login 200 in 662ms
+ GET /paie 200 in 780ms
+ GET /paie 200 in 518ms

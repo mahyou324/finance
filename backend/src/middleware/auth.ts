@@ -1,9 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { randomBytes } from 'crypto';
 
-const JWT_SECRET = process.env.JWT_SECRET || randomBytes(32).toString('hex');
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || randomBytes(32).toString('hex');
+if (!process.env.JWT_SECRET) {
+  console.error('[FATAL] JWT_SECRET environment variable is required');
+  process.exit(1);
+}
+if (!process.env.JWT_REFRESH_SECRET) {
+  console.error('[FATAL] JWT_REFRESH_SECRET environment variable is required');
+  process.exit(1);
+}
+const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
 
 export interface AuthPayload {
   userId: string;
@@ -40,7 +47,6 @@ export function verifyRefreshToken(token: string): { userId: string; email: stri
 function extractToken(req: Request): string | null {
   const auth = req.headers.authorization;
   if (auth && auth.startsWith('Bearer ')) return auth.slice(7);
-  if (req.query.token && typeof req.query.token === 'string') return req.query.token;
   return null;
 }
 

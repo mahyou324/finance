@@ -4,10 +4,13 @@ import { useEffect, useState } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, BrainCircuit, ShieldCheck, AlertTriangle, TrendingUp, Database, RefreshCw } from 'lucide-react';
+import { Loader2, BrainCircuit, ShieldCheck, AlertTriangle, TrendingUp, Database, RefreshCw, Cpu, Check } from 'lucide-react';
 import { getCachedContext, computeConfidence, detectAnomalies, LOW_STOCK_THRESHOLD, invalidateContextCache, getTrends } from '@/ai/providers/local-engine';
 import type { RichContext } from '@/ai/types';
 import { Button } from '@/components/ui/button';
+import { checkForzaAIStatus } from '@/lib/forza-ai';
+import { listOllamaModels, type OllamaModel } from '@/ai/providers/forza-ai';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type StatusData = {
   ctx: RichContext;
@@ -21,6 +24,28 @@ export default function AIStatusPage() {
   const [data, setData] = useState<StatusData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [forzaStatus, setForzaStatus] = useState<{ available: boolean; model?: string } | null>(null);
+  const [ollamaModels, setOllamaModels] = useState<OllamaModel[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('');
+
+  useEffect(() => {
+    checkForzaAIStatus().then(s => {
+      setForzaStatus(s);
+      setSelectedModel(s.model || 'qwen2.5:3b');
+    }).catch(() => setForzaStatus({ available: false }));
+    listOllamaModels().then(models => {
+      setOllamaModels(models);
+      if (models.length > 0 && !selectedModel) {
+        const saved = localStorage.getItem('forsa_ollama_model');
+        setSelectedModel(saved && models.some(m => m.name === saved) ? saved : models[0].name);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const handleModelChange = (model: string) => {
+    setSelectedModel(model);
+    localStorage.setItem('forsa_ollama_model', model);
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -70,7 +95,55 @@ export default function AIStatusPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
+              <Cpu className="h-4 w-4" />
+              Forza AI
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2 mb-1">
+              <div className={`h-2.5 w-2.5 rounded-full ${forzaStatus?.available ? 'bg-green-500 animate-pulse' : 'bg-amber-500'}`} />
+              <span className="font-semibold text-sm">{forzaStatus?.available ? 'En ligne' : 'Hors ligne'}</span>
+            </div>
+            <p className="text-xs text-muted-foreground mb-2">Moteur IA local — 100% privé</p>
+            {forzaStatus?.available && ollamaModels.length > 0 && (
+              <div className="mt-2">
+                <label className="text-[10px] text-muted-foreground block mb-1">
+                  {language === 'ar' ? 'النموذج النشط' : 'Modèle actif'}
+                </label>
+                <Select value={selectedModel} onValueChange={handleModelChange}>
+                  <SelectTrigger className="h-7 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ollamaModels.map(m => (
+                      <SelectItem key={m.name} value={m.name} className="text-xs">
+                        <span className="flex items-center gap-1">
+                          {m.name === selectedModel && <Check className="h-3 w-3" />}
+                          {m.name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {!forzaStatus?.available && (
+              <div className="mt-2">
+                <p className="text-[10px] text-muted-foreground">
+                  {language === 'ar' ? 'جاري تحميل qwen2.5:3b...' : 'Téléchargement de qwen2.5:3b en cours...'}
+                </p>
+                <div className="w-full h-1.5 bg-muted rounded-full mt-1 overflow-hidden">
+                  <div className="h-full bg-primary rounded-full animate-pulse" style={{ width: '95%' }} />
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
@@ -219,8 +292,8 @@ export default function AIStatusPage() {
               <p className="font-medium">&lt; {LOW_STOCK_THRESHOLD} unités</p>
             </div>
             <div>
-              <p className="text-muted-foreground">{language === 'ar' ? 'المزود النشط' : 'Fournisseur actif'}</p>
-              <p className="font-medium">FallbackProvider (local)</p>
+              <p className="text-muted-foreground">{language === 'ar' ? 'المزود النشط' : 'Moteur IA'}</p>
+              <p className="font-medium">Forza AI {forzaStatus?.available ? '(IA locale)' : '(mode dégradé)'}</p>
             </div>
           </div>
         </CardContent>

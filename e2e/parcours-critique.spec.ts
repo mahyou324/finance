@@ -4,7 +4,7 @@ test.describe('Forsa Finance — Parcours critique', () => {
 
   test('Page d\'accueil affiche le dashboard', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('h1')).toBeVisible();
+    await page.waitForSelector('h1', { timeout: 10000 });
   });
 
   test('Navigation vers les ressources humaines', async ({ page }) => {
@@ -15,7 +15,7 @@ test.describe('Forsa Finance — Parcours critique', () => {
   test('Page facturation avec liste de factures', async ({ page }) => {
     await page.goto('/facturation');
     await expect(page.locator('h1')).toContainText(/factur/i);
-    await expect(page.locator('button').filter({ hasText: 'Créer' })).toBeVisible();
+    await expect(page.locator('button').filter({ hasText: 'Créer' }).first()).toBeVisible();
   });
 
   test('Page stock avec produits', async ({ page }) => {
@@ -43,6 +43,7 @@ test.describe('Forsa Finance — Parcours critique', () => {
 
   test('Page analyse avec onglets internes', async ({ page }) => {
     await page.goto('/analyse');
+    await page.waitForSelector('[role="tab"]', { timeout: 10000 });
     const tabs = page.locator('[role="tab"]');
     const count = await tabs.count();
     expect(count).toBeGreaterThanOrEqual(1);

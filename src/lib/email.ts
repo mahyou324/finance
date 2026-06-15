@@ -1,4 +1,6 @@
 import { localDatabase } from './database';
+import { logger } from './logger';
+import { logAudit } from './audit-trail';
 
 export interface EmailTemplate {
   id: string;
@@ -90,8 +92,7 @@ export function sendEmail(to: string, subject: string, body: string, templateId?
   const logs = getLogs(); logs.unshift(log);
   if (logs.length > 500) logs.length = 500;
   localStorage.setItem(LOG_KEY, JSON.stringify(logs));
-  const { logAudit } = require('./audit-trail');
-  try { logAudit('export', 'email', log.id, { data: { from: null, to: { to, subject } } }); } catch {}
+  try { logAudit('export', 'email', log.id, { data: { from: null, to: { to, subject } } }); } catch (e) { logger.warn('[EMAIL] Échec audit email', { error: String(e) }); }
   return log;
 }
 

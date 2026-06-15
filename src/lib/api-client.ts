@@ -11,7 +11,7 @@ const API_BASE = typeof process !== 'undefined' && process.env.NEXT_PUBLIC_API_U
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
 
-const TOKEN_KEYS = {
+export const TOKEN_KEYS = {
   access: 'forsa_jwt_access',
   refresh: 'forsa_jwt_refresh',
 };

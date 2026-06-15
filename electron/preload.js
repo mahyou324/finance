@@ -29,6 +29,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     node: process.versions.node,
     chrome: process.versions.chrome,
     electron: process.versions.electron
+  },
+
+  // Forza AI - Ollama local engine
+  forzaAI: {
+    ask: (question, contexte, module) => ipcRenderer.invoke('forza-ai:ask', { question, contexte, module }),
+    status: () => ipcRenderer.invoke('forza-ai:status'),
+    restart: () => ipcRenderer.invoke('forza-ai:restart'),
   }
 });
 

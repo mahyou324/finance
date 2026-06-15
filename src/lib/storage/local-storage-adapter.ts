@@ -55,6 +55,7 @@ export class LocalStorageAdapter implements IStorageAdapter {
     const newRecord = { ...record, id: record.id || this.generateId(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as unknown as T;
     records.push(newRecord);
     this.setTable(tableName, records, 'insert');
+    this.notifySyncChange(tableName, newRecord.id, 'insert', newRecord);
     logger.info('[DB] insertion', { table: tableName, id: newRecord.id });
     return newRecord;
   }
@@ -69,6 +70,7 @@ export class LocalStorageAdapter implements IStorageAdapter {
     if (index === -1) return null;
     records[index] = { ...records[index], ...changes, updated_at: new Date().toISOString() };
     this.setTable(tableName, records);
+    this.notifySyncChange(tableName, id, 'update', records[index]);
     logger.info('[DB] update', { table: tableName, id });
     return records[index] as unknown as T;
   }
@@ -79,8 +81,16 @@ export class LocalStorageAdapter implements IStorageAdapter {
     if (index === -1) { logger.warn('[DB] Suppression impossible', { table: tableName, id }); return false; }
     records.splice(index, 1);
     this.setTable(tableName, records);
+    this.notifySyncChange(tableName, id, 'delete', null);
     logger.info('[DB] delete', { table: tableName, id });
     return true;
+  }
+
+  private notifySyncChange(tableName: string, recordId: string, operation: string, data: any): void {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('forsa-sync-change', {
+      detail: { table: tableName, recordId, operation, data, timestamp: Date.now() }
+    }));
   }
 
   findAll<T = DatabaseRecord>(tableName: string, filters?: Record<string, any>): T[] {
@@ -170,7 +180,7 @@ export class LocalStorageAdapter implements IStorageAdapter {
         if (!seen.has(baseName)) { seen.add(baseName); tables++; }
         const raw = localStorage.getItem(key) || '';
         used += raw.length;
-        try { records += JSON.parse(raw).length; } catch {}
+        try { records += JSON.parse(raw).length; } catch { /* données corrompues ignorées */ }
       }
     }
     return { used, total: 5 * 1024 * 1024, tables, records };
@@ -206,7 +216,7 @@ export class LocalStorageAdapter implements IStorageAdapter {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key?.startsWith(this.prefix) || key?.includes('_chunk_') || key?.includes('_chunks')) {
-        try { data[key.replace(this.prefix, '')] = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+        try { data[key.replace(this.prefix, '')] = JSON.parse(localStorage.getItem(key) || '[]'); } catch { /* données corrompues ignorées */ }
       }
     }
     return data;

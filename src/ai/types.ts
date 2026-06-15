@@ -1,4 +1,4 @@
-export type AIProvider = 'gemini' | 'fallback';
+export type AIProvider = 'gemini' | 'fallback' | 'forza-ai' | 'local';
 
 export interface AIConfig {
   provider: AIProvider;

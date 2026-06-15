@@ -1,5 +1,6 @@
 import { getStorageAdapter } from './storage/factory';
 import { logger } from './logger';
+import { loadTokens } from './api-client';
 
 export interface SyncChange {
   id: string;
@@ -47,7 +48,7 @@ function getState(): SyncState {
   try {
     const raw = localStorage.getItem(STATE_KEY);
     if (raw) return JSON.parse(raw);
-  } catch {}
+  } catch (e) { logger.warn('[SYNC] Erreur lecture état', { error: String(e) }); }
   return {
     lastSyncAt: null,
     deviceId: generateDeviceId(),
@@ -222,6 +223,13 @@ export const syncEngine = {
     saveState(state);
   },
 
+  getAuthHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const tokens = loadTokens();
+    if (tokens.access) headers['Authorization'] = `Bearer ${tokens.access}`;
+    return headers;
+  },
+
   async push(): Promise<{ ok: boolean; count: number }> {
     const pending = getChanges().filter(c => !c.synced);
     if (pending.length === 0) return { ok: true, count: 0 };
@@ -238,7 +246,7 @@ export const syncEngine = {
       };
       const response = await fetch('/api/sync/push', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.getAuthHeaders(),
         body: JSON.stringify(payload),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -258,7 +266,9 @@ export const syncEngine = {
       return { ok: false, changes: 0, conflicts: 0 };
     }
     try {
-      const response = await fetch(`/api/sync/pull?deviceId=${generateDeviceId()}&since=${getState().lastSyncAt || 0}`);
+      const response = await fetch(`/api/sync/pull?deviceId=${generateDeviceId()}&since=${getState().lastSyncAt || 0}`, {
+        headers: this.getAuthHeaders(),
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const remote = await response.json();
       const adapter = getStorageAdapter();
@@ -338,3 +348,16 @@ export const syncEngine = {
     saveState(state);
   },
 };
+
+// Auto-enregistrement des modifications via événements storage
+if (typeof window !== 'undefined') {
+  window.addEventListener('forsa-sync-change', ((e: CustomEvent) => {
+    const { table, recordId, operation, data } = e.detail;
+    if (!table || !recordId || !operation) return;
+    try {
+      syncEngine.recordChange(table, recordId, operation, data);
+    } catch (err) {
+      logger.warn('[SYNC] Échec enregistrement changement', { error: String(err) });
+    }
+  }) as EventListener);
+}

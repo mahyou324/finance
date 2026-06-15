@@ -61,7 +61,7 @@ export default function ImportPage() {
         const r = importData(selectedConf, preview.headers, preview.rows, (done, total) => setProgress(Math.round((done / total) * 100)));
         setResult(r);
         toast({ title: `${r.imported} enregistrement(s) importé(s)`, description: r.errors.length > 0 ? `${r.errors.length} erreur(s)` : 'Succès' });
-      } catch (e: any) { toast({ variant: 'destructive', title: 'Erreur import', description: e.message }); }
+      } catch (e: unknown) { toast({ variant: 'destructive', title: 'Erreur import', description: e instanceof Error ? e.message : 'Erreur inconnue' }); }
       finally { setImporting(false); }
     }, 100);
   };

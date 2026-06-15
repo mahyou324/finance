@@ -17,6 +17,11 @@ export default function PortalPageWrapper() {
   return <Suspense fallback={<div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin" /></div>}><PortalPageInner /></Suspense>;
 }
 
+function normalizeStatus(s: string): string {
+  const map: Record<string, string> = { 'payée': 'Payée', 'en_retard': 'En retard', 'en_attente': 'En attente', 'brouillon': 'Brouillon', 'annulée': 'Annulée', 'impayée': 'Impayée', 'due': 'En attente', 'sent': 'Envoyée', 'paid': 'Payée', 'cancelled': 'Annulée', 'draft': 'Brouillon', 'émise': 'Émise', 'emise': 'Émise' };
+  return map[s.toLowerCase().replace(/ /g, '_')] || s;
+}
+
 function PortalPageInner() {
   const { toast } = useToast();
   const router = useRouter();
@@ -116,7 +121,7 @@ function PortalPageInner() {
                       <p className="text-xs font-medium">{inv.reference || `FACT-${i + 1}`}</p>
                       <p className="text-[9px] text-muted-foreground">{new Date(inv.date || inv.created_at).toLocaleDateString('fr-FR')} · {inv.total_ttc?.toLocaleString() || inv.totalTTC?.toLocaleString()} DA</p>
                     </div>
-                    <Badge variant="outline" className="text-[9px]">{inv.status || inv.statut || 'émise'}</Badge>
+                    <Badge variant="outline" className="text-[9px]">{normalizeStatus(inv.status || inv.statut || 'émise')}</Badge>
                   </CardContent>
                 </Card>
               ))

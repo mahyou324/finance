@@ -23,14 +23,16 @@ import { PlusCircle, Trash2, Info } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { localDatabase } from '@/lib/database';
+import { generateInvoiceNumber } from '@/lib/invoice-number';
 import { Combobox } from '@/components/ui/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SUPPORTED_CURRENCIES, CURRENCY_CONFIG, formatCurrency as fmtCurrency, getExchangeRates, type Currency } from '@/lib/currency';
+import { useToast } from '@/hooks/use-toast';
 
 type CreateInvoiceDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onAddInvoice: (invoice: Omit<DataInvoice, 'id' | 'status' | 'number'>) => void;
+    onAddInvoice?: (invoice: Omit<DataInvoice, 'id' | 'status' | 'number'>) => void;
 };
 
 const lineItemSchema = z.object({
@@ -60,12 +62,17 @@ const fmtLocal = (amount: number) => {
 
 export function CreateInvoiceDialog({ open, onOpenChange, onAddInvoice }: CreateInvoiceDialogProps) {
     const [products, setProducts] = useState<any[]>([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const { toast } = useToast();
 
     useEffect(() => {
         if (open) setProducts(localDatabase.getTable('products'));
     }, [open]);
 
     const productOptions = products.map((p: any) => ({ value: p.id, label: `${p.name} (Stock: ${p.quantity || 0})` }));
+
+    const defaultDue = new Date();
+    defaultDue.setDate(defaultDue.getDate() + 30);
 
     const form = useForm<InvoiceFormValues>({
         resolver: zodResolver(invoiceFormSchema),
@@ -74,7 +81,7 @@ export function CreateInvoiceDialog({ open, onOpenChange, onAddInvoice }: Create
             clientNif: '',
             clientAddress: '',
             issueDate: new Date().toISOString().split('T')[0],
-            dueDate: '',
+            dueDate: defaultDue.toISOString().split('T')[0],
             currency: 'DZD',
             items: [{ productId: '', description: '', quantity: 1, unitPriceHT: 0, tvaRate: 0.19 }],
             timbre: 100,
@@ -107,14 +114,15 @@ export function CreateInvoiceDialog({ open, onOpenChange, onAddInvoice }: Create
         }
     };
 
-    const [selectedCurrency, setSelectedCurrency] = useState<string>('DZD');
     const watchedCurrency = form.watch('currency');
 
-    const handleSubmit = (values: InvoiceFormValues) => {
+    const handleSubmit = async (values: InvoiceFormValues) => {
+        setIsSubmitting(true);
+        try {
         const currency = values.currency || 'DZD';
         const rates = getExchangeRates();
         const exchangeRate = currency !== 'DZD' ? (rates[currency] || 145) : undefined;
-        onAddInvoice({
+        const data = {
             ...values,
             currency,
             exchangeRate,
@@ -122,9 +130,31 @@ export function CreateInvoiceDialog({ open, onOpenChange, onAddInvoice }: Create
             totalTVA: totals.totalTVA,
             totalTTC: totals.totalTTC,
             items: values.items.map((item, index) => ({ id: index + 1, ...item })),
+        };
+        // Save invoice to database
+        const invoices = localDatabase.getTable('invoices') as any[];
+        const existingNumbers = invoices.map((i: any) => i.number).filter(Boolean);
+        const invoiceNumber = generateInvoiceNumber(existingNumbers);
+        localDatabase.insert('invoices', {
+            ...data,
+            id: `inv-${Date.now()}`,
+            number: invoiceNumber,
+            status: 'En attente',
+            company_id: 'default-company',
         });
+        // Decrement stock
+        products.forEach((p: any) => {
+          const line = values.items.find(i => i.productId === p.id);
+          if (line && p.quantity !== undefined) {
+            localDatabase.update('products', p.id, { quantity: Math.max(0, p.quantity - line.quantity) });
+          }
+        });
+        if (onAddInvoice) onAddInvoice(data as any);
+        toast({ title: 'Succès', description: `Facture ${invoiceNumber} créée.` });
         form.reset();
         onOpenChange(false);
+        window.dispatchEvent(new CustomEvent('forsa-db-changed'));
+        } finally { setIsSubmitting(false); }
     };
 
     return (
@@ -249,7 +279,7 @@ export function CreateInvoiceDialog({ open, onOpenChange, onAddInvoice }: Create
                 </Form>
                 <DialogFooter>
                     <DialogClose asChild><Button type="button" variant="secondary">Annuler</Button></DialogClose>
-                    <Button type="submit" form="invoice-form">Créer la facture</Button>
+                    <Button type="submit" form="invoice-form" disabled={isSubmitting}>{isSubmitting ? 'Création...' : 'Créer la facture'}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

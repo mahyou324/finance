@@ -3,12 +3,9 @@ import { getCachedContext } from './providers/local-engine';
 
 export function getAIProviderConfig() {
   if (typeof window === 'undefined') return { provider: 'fallback' as const, apiKey: undefined };
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLEAI_API_KEY
-    || process.env.GOOGLEAI_API_KEY
-    || process.env.GOOGLE_GENAI_API_KEY
-    || '';
-  if (apiKey && apiKey !== 'your_google_ai_api_key_here') return { provider: 'gemini' as const, apiKey };
-  return { provider: 'fallback' as const, apiKey: undefined };
+  const apiKey = ''; // Ne JAMAIS exposer la clé API côté client. Utiliser le proxy backend /api/v1/ai/proxy
+  // Mode 100% local — Forza AI (Ollama) si disponible, sinon Fallback
+  return { provider: 'local' as const, apiKey: undefined };
 }
 
 export function buildEnterpriseContext(): RichContext {

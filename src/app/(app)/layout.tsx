@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useEffect, lazy, Suspense } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { SidebarProvider, Sidebar, SidebarInset } from '@/components/ui/sidebar';
 import { SidebarNav } from '@/components/layout/sidebar-nav';
@@ -15,6 +15,8 @@ import { getRequiredPermission } from '@/lib/rbac';
 import { usePermission } from '@/lib/use-permission';
 import { setToastFn, installGlobalErrorHandler } from '@/lib/error-handler';
 import { useToast } from '@/hooks/use-toast';
+import { isFirstRun } from '@/lib/entreprise-config';
+import { EntrepriseSetupWizard } from '@/components/parametres/entreprise-setup-wizard';
 
 const AIFloatingAssistant = lazy(() => import('@/components/ai/ai-floating-assistant').then(m => ({ default: m.AIFloatingAssistant })));
 
@@ -74,8 +76,23 @@ function ErrorHandlerInit() {
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const [showSetup, setShowSetup] = useState(false);
   useEffect(() => { installNotificationHooks(); }, []);
+
+  useEffect(() => {
+    if (isAuthenticated && isFirstRun()) {
+      setShowSetup(true);
+    }
+  }, [isAuthenticated]);
+
+  if (showSetup) {
+    return (
+      <LanguageProvider>
+        <EntrepriseSetupWizard onComplete={() => setShowSetup(false)} />
+      </LanguageProvider>
+    );
+  }
 
   return (
     <LanguageProvider>
@@ -83,7 +100,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <ErrorHandlerInit />
         <ErrorBoundary context="app">
           <SidebarProvider>
-            <Sidebar collapsible="icon" className="border-r border-border/10">
+            <Sidebar collapsible="icon" className="border-r border-border/10 no-print">
               <SidebarNav
                 permissions={user?.permissions}
                 isAdmin={user?.role === 'super_admin' || user?.role === 'admin'}
@@ -91,8 +108,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </Sidebar>
             <SidebarInset className="bg-gradient-to-br from-background via-background to-muted/30">
               <div className="flex flex-col min-h-screen safe-top">
-                <Header />
-                <main className="flex-1 p-4 sm:p-6 lg:p-8 pt-4 safe-bottom animate-fade">
+                <div className="no-print"><Header /></div>
+                <main className="flex-1 p-4 sm:p-6 lg:p-8 pt-4 safe-bottom animate-fade print:p-0 print:pt-0">
                   <ErrorBoundary context="page">
                     <PermissionRouteGuard>
                       {children}
@@ -102,9 +119,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               </div>
             </SidebarInset>
           </SidebarProvider>
-          <Suspense fallback={null}>
+          <div className="no-print"><Suspense fallback={null}>
             <AIFloatingAssistant />
-          </Suspense>
+          </Suspense></div>
         </ErrorBoundary>
       </AuthGuard>
     </LanguageProvider>

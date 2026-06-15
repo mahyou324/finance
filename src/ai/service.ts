@@ -1,9 +1,9 @@
 import type {
   AIProviderInterface, AICompletionRequest, AIMessage, AgentResult,
-  InvestmentProposal, AnomalyReport, FinancialForecast, KPIReport, StrategicRecommendation, RichContext
+  InvestmentProposal, AnomalyReport, FinancialForecast, KPIReport, StrategicRecommendation, RichContext, StreamChunk
 } from './types';
-import { GeminiProvider } from './providers/gemini';
 import { FallbackProvider } from './providers/fallback';
+import { ForzaAIProvider } from './providers/forza-ai';
 import { getAIProviderConfig, buildSystemPrompt } from './config';
 import {
   getCachedContext, generateProposals, detectAnomalies,
@@ -12,14 +12,14 @@ import {
 import { logger } from '@/lib/logger';
 
 class AIService {
-  private provider: AIProviderInterface | null = null;
+  private provider: AIProviderInterface = new FallbackProvider();
   private fallbackProvider = new FallbackProvider();
+  private forzaAIProvider = new ForzaAIProvider();
   private config = getAIProviderConfig();
 
   private getProvider(): AIProviderInterface {
-    if (this.provider) return this.provider;
-    if (this.config.provider === 'gemini' && this.config.apiKey) {
-      this.provider = new GeminiProvider(this.config.apiKey);
+    if (this.forzaAIProvider.isAvailable()) {
+      this.provider = this.forzaAIProvider;
     } else {
       this.provider = this.fallbackProvider;
     }
@@ -27,7 +27,7 @@ class AIService {
   }
 
   isRealAI(): boolean {
-    return this.config.provider === 'gemini';
+    return this.forzaAIProvider.isAvailable();
   }
 
   setLanguage(lang: 'fr' | 'ar'): void {
@@ -43,12 +43,31 @@ class AIService {
       const response = await provider.complete(request);
       return response.content;
     } catch (error: any) {
-      logger.error('AI chat failed', { error: error.message, provider: provider.name });
-      if (provider.name === 'gemini') {
-        const fbResponse = await this.fallbackProvider.complete(request);
-        return fbResponse.content + '\n\n> ⚠️ *Mode dégradé: réponse générée localement*';
+      logger.error('AI chat failed, fallback', { error: error.message, provider: provider.name });
+      const fbResponse = await this.fallbackProvider.complete(request);
+      return fbResponse.content + '\n\n> ⚠️ *Mode dégradé: réponse générée localement*';
+    }
+  }
+
+  async *streamChat(messages: AIMessage[], systemPrompt?: string): AsyncGenerator<StreamChunk> {
+    const provider = this.getProvider();
+    const context = getCachedContext();
+    const prompt = systemPrompt || buildSystemPrompt(context);
+    const request: AICompletionRequest = { messages, systemPrompt: prompt };
+    const streamer = provider.completeStream!(request);
+    try {
+      for await (const chunk of streamer) {
+        yield chunk;
+        if (chunk.type === 'done') return;
       }
-      throw error;
+    } catch {
+      yield { type: 'text', content: '\n\n> ⚠️ *Mode dégradé: réponse générée localement*' };
+      const fbStreamer = this.fallbackProvider.completeStream(request);
+      for await (const chunk of fbStreamer) {
+        if (chunk.type === 'text') yield chunk;
+        if (chunk.type === 'done') break;
+      }
+      yield { type: 'done', content: '' };
     }
   }
 

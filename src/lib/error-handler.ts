@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { captureError } from './sentry';
 
 let _toastFn: ((opts: { title: string; description?: string; variant?: 'destructive' | 'default' }) => void) | null = null;
 
@@ -17,6 +18,7 @@ export function handleError(error: unknown, opts?: HandleErrorOptions) {
   const stack = error instanceof Error ? error.stack : undefined;
 
   logger.error(`[${opts?.context ?? 'app'}] ${message}`, { stack, ...(opts ? { context: opts.context } : {}) });
+  if (error instanceof Error && !opts?.silent) captureError(error, { context: opts?.context });
 
   if (opts?.silent) return;
 

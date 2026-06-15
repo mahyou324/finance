@@ -1,0 +1,34 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:9002",
+      "localStorage": [
+        {
+          "name": "forsa_finance_companies",
+          "value": "[{\"id\":\"e2e-company\",\"name\":\"Test Enterprise\",\"nif\":\"123456789\",\"rc\":\"\",\"address\":\"123 Test St\",\"phone\":\"+213-555-000000\",\"email\":\"admin@test-dz.com\",\"website\":\"\",\"industry\":\"Services\",\"employee_count\":1,\"settings\":{\"currency\":\"DZD\",\"timezone\":\"Africa/Algiers\",\"date_format\":\"DD/MM/YYYY\",\"language\":\"fr\",\"fiscal_year_start\":\"01-01\",\"tax_settings\":{\"tva_rates\":{\"standard\":19,\"reduced\":9},\"irg_settings\":{\"threshold\":30000,\"brackets\":[{\"min\":0,\"max\":30000,\"rate\":0},{\"min\":30001,\"max\":120000,\"rate\":23},{\"min\":120001,\"max\":null,\"rate\":35}]}},\"payroll_settings\":{\"cnas_rates\":{\"employee\":9,\"employer\":25},\"cacobatph_rate\":1.5,\"minimum_wage\":20000,\"working_hours_per_month\":173.33}},\"created_at\":\"2026-06-09T23:16:53.900Z\",\"updated_at\":\"2026-06-09T23:16:53.900Z\"}]"
+        },
+        {
+          "name": "forsa_device_key",
+          "value": "/Pww9wo/tKh4wTfVjJI65mTHf1AlCHh4ZZBg6Ue8ZTg="
+        },
+        {
+          "name": "forsa_session",
+          "value": "{\"userId\":\"e2e-test-user\",\"token\":\"e2e-test-token-1781047013903\",\"expiresAt\":1781651813903}"
+        },
+        {
+          "name": "forsa_finance_logs",
+          "value": "[{\"ts\":\"2026-06-09T23:16:55.123Z\",\"level\":\"info\",\"msg\":\"[IDB] Migration v2: synchronisation IndexedDB...\"},{\"ts\":\"2026-06-09T23:16:55.272Z\",\"level\":\"info\",\"msg\":\"[AUDIT] Hooks installés\"},{\"ts\":\"2026-06-09T23:16:55.395Z\",\"level\":\"info\",\"msg\":\"[IDB] Sync: companies (1)\"},{\"ts\":\"2026-06-09T23:16:55.404Z\",\"level\":\"info\",\"msg\":\"[IDB] Sync: users (1)\"},{\"ts\":\"2026-06-09T23:16:55.406Z\",\"level\":\"info\",\"msg\":\"[IDB] Prêt\"},{\"ts\":\"2026-06-09T23:16:55.406Z\",\"level\":\"info\",\"msg\":\"[STORAGE] IndexedDB initialisé\"},{\"ts\":\"2026-06-09T23:16:55.407Z\",\"level\":\"info\",\"msg\":\"[STORAGE] Chiffrement activé\"},{\"ts\":\"2026-06-09T23:16:55.408Z\",\"level\":\"info\",\"msg\":\"[DB] Migration IndexedDB effectuée\"},{\"ts\":\"2026-06-09T23:16:55.460Z\",\"level\":\"info\",\"msg\":\"[AUDIT] Hooks installés\"}]"
+        },
+        {
+          "name": "forsa_finance_users",
+          "value": "[{\"id\":\"e2e-test-user\",\"email\":\"admin@test-dz.com\",\"first_name\":\"Admin\",\"last_name\":\"Test\",\"password\":\"00000000000000000000000000000000:57201036bee621a7d3074fcf27eda88b2674f8a53510b71e72c9b57ee5ca9d1a\",\"role\":\"admin\",\"permissions\":[\"all\"],\"company_id\":\"e2e-company\",\"is_active\":true,\"created_at\":\"2026-06-09T23:16:53.892Z\",\"updated_at\":\"2026-06-09T23:16:53.895Z\"}]"
+        },
+        {
+          "name": "forsa_finance_schema_version",
+          "value": "2"
+        }
+      ]
+    }
+  ]
+}

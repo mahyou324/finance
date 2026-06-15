@@ -1,4 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { resolve } from 'path';
+
+const authFile = resolve('playwright/.auth/user.json');
 
 export default defineConfig({
   testDir: './e2e',
@@ -15,11 +18,16 @@ export default defineConfig({
   },
   projects: [
     {
+      name: 'setup',
+      testMatch: '**/*.setup.ts',
+    },
+    {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: authFile,
+      },
+      dependencies: ['setup'],
     },
   ],
-  // Démarrage manuel requis :
-  //   Terminal 1 : npm run dev
-  //   Terminal 2 : npm run test:e2e
 });

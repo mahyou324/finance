@@ -32,7 +32,7 @@ export function checkStorageHealth(): { ok: boolean; message?: string } {
     if (!warned) {
       try {
         localStorage.setItem(STORAGE_QUOTA_WARNED_KEY, '1');
-      } catch {}
+      } catch { /* échec silencieux attendu */ }
     }
     logger.error('[STORAGE] Quota dépassé');
     return {
@@ -64,7 +64,7 @@ export function safeStorageSet(key: string, value: any): boolean {
 export function safeStorageRemove(key: string): void {
   try {
     localStorage.removeItem(key);
-  } catch {}
+  } catch { /* échec silencieux attendu */ }
 }
 
 export function withStorageCheck<T>(fn: () => T): T {

@@ -1,28 +1,48 @@
 // Système d'authentification local — utilitaire de hachage, sessions, permissions
 import { ROLE_PERMISSIONS, type UserRole, type Permission } from './config';
 import type { User, Company } from '@/types';
+import { localDatabase } from './database';
 
-// ── Password Hashing (SubtleCrypto SHA-256 with salt) ──
+// ── Password Hashing (PBKDF2 with SHA-512, 600K iterations) ──
 
 export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const saltHex = Array.from(salt, b => b.toString(16).padStart(2, '0')).join('');
+  const salt = crypto.getRandomValues(new Uint8Array(32));
   const encoder = new TextEncoder();
-  const data = encoder.encode(saltHex + password);
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  const hashHex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
-  return `${saltHex}:${hashHex}`;
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-512' },
+    key, 256
+  );
+  const saltB64 = btoa(String.fromCharCode(...salt));
+  const hashB64 = btoa(String.fromCharCode(...new Uint8Array(bits)));
+  return `${saltB64}:${hashB64}`;
 }
 
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.split(':');
   if (parts.length !== 2) return false;
-  const [saltHex, hashHex] = parts;
+
+  // Detect legacy SHA-256 format (hex:hex)
+  if (/^[0-9a-f]{32}:[0-9a-f]{64}$/i.test(stored)) {
+    const [saltHex, hashHex] = parts;
+    const encoder = new TextEncoder();
+    const data = encoder.encode(saltHex + password);
+    const hash = await crypto.subtle.digest('SHA-256', data);
+    const computedHex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    return computedHex === hashHex;
+  }
+
+  // PBKDF2 format (base64:base64)
+  const [saltB64, hashB64] = parts;
+  const salt = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
   const encoder = new TextEncoder();
-  const data = encoder.encode(saltHex + password);
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  const computedHex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
-  return computedHex === hashHex;
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-512' },
+    key, 256
+  );
+  const computedB64 = btoa(String.fromCharCode(...new Uint8Array(bits)));
+  return computedB64 === hashB64;
 }
 
 // ── Session Management ──
@@ -37,8 +57,10 @@ export interface SessionData {
 
 export async function createSessionToken(userId: string): Promise<string> {
   const timestamp = Date.now().toString();
+  const random = crypto.getRandomValues(new Uint8Array(32));
+  const randomStr = btoa(String.fromCharCode(...random));
   const encoder = new TextEncoder();
-  const data = encoder.encode(userId + timestamp);
+  const data = encoder.encode(userId + timestamp + randomStr);
   const hash = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -46,7 +68,8 @@ export async function createSessionToken(userId: string): Promise<string> {
 function getDeviceKey(): string {
   let key = localStorage.getItem('forsa_device_key');
   if (!key) {
-    key = Array.from({ length: 32 }, () => Math.random().toString(36)[2]).join('');
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    key = btoa(String.fromCharCode(...bytes));
     localStorage.setItem('forsa_device_key', key);
   }
   return key;
@@ -83,7 +106,8 @@ export async function setStoredSession(userId: string, token: string): Promise<v
     const encrypted = await encryptAtRest(session, getDeviceKey());
     localStorage.setItem(SESSION_KEY, encrypted);
   } catch {
-    localStorage.setItem(SESSION_KEY, session);
+    clearStoredSession();
+    throw new Error('Erreur lors du chiffrement de la session');
   }
 }
 
@@ -92,12 +116,12 @@ export async function clearStoredSession(): Promise<void> {
   localStorage.removeItem(SESSION_KEY);
 }
 
-// ── LocalStorage User Accessors ──
+// ── User Accessors (via localDatabase pour compatibilité IndexedDB) ──
 
 function getUsersTable(): any[] {
   if (typeof window === 'undefined') return [];
   try {
-    return JSON.parse(localStorage.getItem('forsa_finance_users') || '[]');
+    return localDatabase.findAll('users') as any[];
   } catch {
     return [];
   }

@@ -24,6 +24,32 @@ const ENTITIES = [
   { table: 'uploads', idField: 'id', searchFields: ['original_name', 'category'] },
 ];
 
+function sanitizeColumns(table: string, data: Record<string, any>, knownTables: typeof ENTITIES): Record<string, any> {
+  const entity = knownTables.find(e => e.table === table);
+  if (!entity) return {};
+  const allowedFields = new Set([
+    entity.idField, ...entity.searchFields,
+    'company_id', 'created_at', 'updated_at', 'date', 'status', 'reference',
+    'quantity', 'unit_price', 'totalHT', 'totalTTC', 'tva', 'remise',
+    'notes', 'address', 'phone', 'mobile', 'nif', 'nis', 'rc', 'nss',
+    'bank_name', 'account_number', 'iban', 'salary', 'min_quantity',
+    'warehouse_id', 'movement_type', 'product_id', 'product_name',
+    'client_id', 'client_name', 'supplier_id', 'supplier_name',
+    'employee_id', 'employee_name', 'label', 'account_code',
+    'debit', 'credit', 'balance', 'barcode', 'category',
+    'original_name', 'file_path', 'mime_type', 'file_size',
+    'password_hash', 'salt', 'is_active', 'avatar_url',
+    'first_name', 'last_name', 'full_name', 'username',
+    'type', 'description', 'amount', 'currency',
+    'company_name', 'email', 'password',
+  ]);
+  const sanitized: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (allowedFields.has(key)) sanitized[key] = value;
+  }
+  return sanitized;
+}
+
 // V1 CRUD — all routes require JWT auth + multi-tenant isolation
 ENTITIES.forEach(({ table, idField, searchFields }) => {
 
@@ -54,8 +80,8 @@ ENTITIES.forEach(({ table, idField, searchFields }) => {
       const countRow = db.prepare(`SELECT COUNT(*) as c FROM "${table}" ${whereClause}`).get(...params) as any;
 
       res.json({ success: true, data: rows, total: countRow?.c || rows.length });
-    } catch (e: any) {
-      res.status(500).json({ success: false, error: e.message });
+    } catch {
+      res.status(500).json({ success: false, error: 'Erreur lors de la récupération' });
     }
   });
 
@@ -70,8 +96,8 @@ ENTITIES.forEach(({ table, idField, searchFields }) => {
       const row = db.prepare(sql).get(req.params.id, ...params);
       if (!row) return res.status(404).json({ success: false, error: 'Introuvable' });
       res.json({ success: true, data: row });
-    } catch (e: any) {
-      res.status(500).json({ success: false, error: e.message });
+    } catch {
+      res.status(500).json({ success: false, error: 'Erreur lors de la récupération' });
     }
   });
 
@@ -79,7 +105,7 @@ ENTITIES.forEach(({ table, idField, searchFields }) => {
   router.post(`/api/v1/${table}`, requireAuth, (req: Request, res: Response) => {
     try {
       const db = getDatabase();
-      const data: Record<string, any> = { ...req.body };
+      const data = sanitizeColumns(table, { ...req.body }, ENTITIES);
       if (!data[idField]) data[idField] = uuid();
       if (req.user?.companyId && !data.company_id) data.company_id = req.user.companyId;
 
@@ -92,8 +118,8 @@ ENTITIES.forEach(({ table, idField, searchFields }) => {
       const inserted = db.prepare(`SELECT * FROM "${table}" WHERE ${idField} = ?`).get(data[idField]);
       fireNotifications(table, 'insert', inserted, req.user!.companyId).catch(() => {});
       res.status(201).json({ success: true, data: inserted });
-    } catch (e: any) {
-      res.status(500).json({ success: false, error: e.message });
+    } catch {
+      res.status(500).json({ success: false, error: 'Erreur lors de la création' });
     }
   });
 
@@ -108,7 +134,7 @@ ENTITIES.forEach(({ table, idField, searchFields }) => {
       const existing = db.prepare(checkSql).get(req.params.id, ...whereParams) as any;
       if (!existing) return res.status(404).json({ success: false, error: 'Introuvable' });
 
-      const updates: Record<string, any> = { ...req.body, updated_at: new Date().toISOString() };
+      const updates = sanitizeColumns(table, { ...req.body, updated_at: new Date().toISOString() }, ENTITIES);
       delete updates[idField];
       delete updates.company_id; // never allow changing company_id
       const keys = Object.keys(updates);
@@ -124,8 +150,8 @@ ENTITIES.forEach(({ table, idField, searchFields }) => {
       const updated = db.prepare(checkSql).get(req.params.id, ...whereParams);
       fireNotifications(table, 'update', updated, req.user!.companyId).catch(() => {});
       res.json({ success: true, data: updated });
-    } catch (e: any) {
-      res.status(500).json({ success: false, error: e.message });
+    } catch {
+      res.status(500).json({ success: false, error: 'Erreur lors de la mise à jour' });
     }
   });
 
@@ -147,8 +173,8 @@ ENTITIES.forEach(({ table, idField, searchFields }) => {
 
       fireNotifications(table, 'delete', existing, req.user!.companyId).catch(() => {});
       res.json({ success: true, data: existing });
-    } catch (e: any) {
-      res.status(500).json({ success: false, error: e.message });
+    } catch {
+      res.status(500).json({ success: false, error: 'Erreur lors de la suppression' });
     }
   });
 });
@@ -192,8 +218,8 @@ router.get('/api/v1/stats', requireAuth, (req: Request, res: Response) => {
         bankBalance: bankBalance?.t || 0,
       }
     });
-  } catch (e: any) {
-    res.status(500).json({ success: false, error: e.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Erreur lors du calcul des statistiques' });
   }
 });
 
@@ -214,8 +240,8 @@ router.get('/api/v1/backup', requireAuth, (req: Request, res: Response) => {
     }
 
     res.json({ success: true, data: { timestamp: new Date().toISOString(), company_id: cid, tables: backup } });
-  } catch (e: any) {
-    res.status(500).json({ success: false, error: e.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Erreur lors du backup' });
   }
 });
 

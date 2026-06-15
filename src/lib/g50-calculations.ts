@@ -1,5 +1,6 @@
 import { localDatabase } from './database';
 import { TAX_CONFIG } from './config';
+import { loadEntrepriseConfig } from './entreprise-config';
 import { logger } from './logger';
 
 export interface G50Input {
@@ -54,9 +55,12 @@ export function calculateG50(input: G50Input): G50Result {
     let tvaCollectee = 0;
 
     const invoiceDetails = monthInvoices.map((inv: any) => {
-      const ht = Number(inv.totalHT) || Number(inv.totalTTC) / (1 + (Number(inv.tvaRate) || 0.19)) || 0;
-      const tva = Number(inv.totalTVA) || (Number(inv.totalTTC) - ht) || 0;
-      const ttc = Number(inv.totalTTC) || 0;
+      const rawHT = Number(inv.totalHT);
+      const ht = !isNaN(rawHT) ? rawHT : (Number(inv.totalTTC) / (1 + (Number(inv.tvaRate) || 0.19)) || 0);
+      const rawTVA = Number(inv.totalTVA);
+      const tva = !isNaN(rawTVA) ? rawTVA : (Number(inv.totalTTC) - ht || 0);
+      const rawTTC = Number(inv.totalTTC);
+      const ttc = !isNaN(rawTTC) ? rawTTC : 0;
       const isExempt = Number(inv.tvaRate) === 0;
 
       if (isExempt) caExonere += ht;
@@ -76,12 +80,19 @@ export function calculateG50(input: G50Input): G50Result {
     const totalGross = employees.reduce((sum: number, e: any) => sum + (Number(e.salary) || 0), 0);
     const totalIRG = Math.round(calculateIRGForG50(totalGross));
 
-    const tap = Math.round(caImposable * 0.015);
-    const tvaRate = TAX_CONFIG.tva.standard;
-    const tvaDeductible = Math.round(caImposable * 0.08);
+    const entrepriseConfig = loadEntrepriseConfig();
+    const configFiscale = entrepriseConfig?.configFiscale;
+    const tapRate = configFiscale?.tap?.taux || 0.02;
+    const ibsRate = configFiscale?.ibs?.taux || 0.23;
+    const tvaRate = configFiscale?.tva?.taux || TAX_CONFIG.tva.standard;
+
+    const tap = Math.round(caImposable * tapRate);
+    const expenseRatio = 0.40;
+    const tvaDeductible = Math.round(caImposable * expenseRatio * tvaRate);
     const tvaAPayer = Math.max(0, tvaCollectee - tvaDeductible);
     const creditTva = Math.max(0, tvaDeductible - tvaCollectee);
-    const ibs = Math.round(caImposable * 0.26 * 0.5);
+    const estimatedProfit = Math.round(caImposable * 0.30);
+    const ibs = Math.round(estimatedProfit * ibsRate);
 
     const totalG50 = tvaAPayer + tap + totalIRG + ibs;
 

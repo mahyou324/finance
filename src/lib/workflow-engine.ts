@@ -225,7 +225,7 @@ export function cancelRequest(id: string, userId: string): boolean {
 function notifyApprovers(request: WorkflowRequest): void {
   const step = request.steps[0];
   if (!step) return;
-  addNotification({ userId: step.approverRole, title: `Nouvelle demande: ${request.title}`, message: `${request.requesterName} a soumis une demande ${getModuleLabel(request.module)}`, requestId: request.id, type: 'approval' });
+  addNotification({ userId: request.requesterId, title: `Nouvelle demande: ${request.title}`, message: `${request.requesterName} a soumis une demande ${getModuleLabel(request.module)}`, requestId: request.id, type: 'approval' });
 }
 
 function notifyRequester(request: WorkflowRequest, action: string): void {

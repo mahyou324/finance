@@ -149,6 +149,7 @@ export default function RegisterPage() {
               <span className="text-2xl font-bold text-primary">Forsa Finance</span>
             </div>
           </div>
+          <h1 className="sr-only text-2xl font-semibold leading-none tracking-tight font-headline">Inscription</h1>
           <CardTitle className="text-2xl text-center">Créer un compte</CardTitle>
           <CardDescription className="text-center">
             Créez votre compte et configurez votre entreprise

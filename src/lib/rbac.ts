@@ -38,6 +38,8 @@ export const ROUTE_PERMISSIONS: Record<string, Permission> = {
   '/mises-a-jour': PERMISSIONS.VIEW_SETTINGS,
   '/profile': PERMISSIONS.VIEW_DASHBOARD,
   '/portal': PERMISSIONS.VIEW_DASHBOARD,
+  '/kanban': PERMISSIONS.VIEW_DASHBOARD,
+  '/tiers': PERMISSIONS.VIEW_CLIENTS,
 };
 
 export function getRequiredPermission(path: string): Permission | null {
@@ -115,7 +117,8 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: 'IA & Automatisation',
     items: [
-      { label: 'Analyse IA', href: '/analyse', icon: 'Brain', permission: PERMISSIONS.USE_AI_ANALYSIS },
+      { label: 'Forza AI', href: '/dashboard?tab=forza-ai', icon: 'Brain', permission: PERMISSIONS.USE_AI_ANALYSIS },
+      { label: 'Analyse IA', href: '/analyse', icon: 'Bot', permission: PERMISSIONS.USE_AI_ANALYSIS },
       { label: 'BI / Rapports', href: '/analyse/bi', icon: 'BarChart3', permission: PERMISSIONS.USE_AI_ANALYSIS },
       { label: 'Anti-Fraude', href: '/anti-fraude', icon: 'Shield', permission: PERMISSIONS.VIEW_SECURITY },
       { label: 'Automatisation', href: '/automatisation', icon: 'Zap', permission: PERMISSIONS.VIEW_SETTINGS },

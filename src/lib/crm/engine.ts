@@ -1,5 +1,6 @@
 import { localDatabase } from '@/lib/database';
-import type { Lead, PipelineStage, DEFAULT_STAGES } from './types';
+import type { Lead, PipelineStage } from './types';
+import { DEFAULT_STAGES } from './types';
 
 const TABLE = 'crm_leads';
 const STAGES_TABLE = 'crm_stages';
@@ -7,7 +8,6 @@ const STAGES_TABLE = 'crm_stages';
 export function getStages(): PipelineStage[] {
   const stored = localDatabase.getTable(STAGES_TABLE) as PipelineStage[];
   if (stored.length === 0) {
-    const { DEFAULT_STAGES } = require('./types');
     return DEFAULT_STAGES;
   }
   return stored.sort((a, b) => a.order - b.order);
@@ -23,7 +23,6 @@ export function getLeads(stage?: string): Lead[] {
 }
 
 export function createLead(data: Partial<Lead>): Lead {
-  const { DEFAULT_STAGES } = require('./types');
   const lead: Lead = {
     id: `lead-${Date.now()}`,
     name: data.name || '',

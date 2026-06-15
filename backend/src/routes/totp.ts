@@ -38,8 +38,8 @@ router.post('/api/v1/auth/2fa/setup', requireAuth, asyncHandler(async (req: Requ
     data: {
       secret: secret.base32,
       otpauth_url: secret.otpauth_url,
-      qr_code: `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(secret.otpauth_url || '')}`,
-    }
+      qr_code: null, // QR code generated client-side to avoid 3rd-party data leak
+    },
   });
 }));
 

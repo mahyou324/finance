@@ -65,33 +65,19 @@ export function AIFloatingAssistant() {
     if (agentId) setStartingAgent(agentId);
 
     try {
-      const provider = (aiService as any).getProvider();
-      if (provider?.completeStream) {
-        const streamMsg: ChatEntry = { role: 'ai', content: '', agentId };
-        setMessages(prev => [...prev, streamMsg]);
-        let accumulated = '';
-        const request = { messages: aiMessages };
-        for await (const chunk of provider.completeStream(request)) {
-          if (chunk.type === 'text') {
-            accumulated += chunk.content;
-            setMessages(prev => {
-              const updated = [...prev];
-              updated[updated.length - 1] = { ...updated[updated.length - 1], content: accumulated };
-              return updated;
-            });
-          } else if (chunk.type === 'done') {
-            break;
-          } else if (chunk.type === 'error') {
-            throw new Error(chunk.content);
-          }
+      const streamMsg: ChatEntry = { role: 'ai', content: '', agentId };
+      setMessages(prev => [...prev, streamMsg]);
+      setLoading(false);
+      let accumulated = '';
+      for await (const chunk of aiService.streamChat(aiMessages)) {
+        if (chunk.type === 'text') {
+          accumulated += chunk.content;
+          setMessages(prev => {
+            const updated = [...prev];
+            updated[updated.length - 1] = { ...updated[updated.length - 1], content: accumulated };
+            return updated;
+          });
         }
-      } else {
-        const response = await aiService.chat(aiMessages);
-        setMessages(prev => [...prev, {
-          role: 'ai',
-          content: response,
-          agentId,
-        }]);
       }
     } catch {
       setMessages(prev => [...prev, {
@@ -126,10 +112,13 @@ export function AIFloatingAssistant() {
           </div>
           <div>
             <p className="text-xs font-bold">ForsaAI</p>
-            <p className="text-[9px] text-muted-foreground">{aiService.isRealAI() ? 'Gemini IA' : 'Mode Local'}</p>
+            <p className="text-[9px] text-muted-foreground">{aiService.isRealAI() ? `Forza AI` : 'Mode Local'}</p>
           </div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
+          <Button variant="ghost" size="icon" className="h-6 w-6 hover:text-primary" onClick={() => { setMessages([]); setLoading(false); setStartingAgent(null); }}>
+            <Sparkles className="h-3 w-3" />
+          </Button>
           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setIsMinimized(!isMinimized)}>
             {isMinimized ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
           </Button>

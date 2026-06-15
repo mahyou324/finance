@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -18,8 +18,9 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import QRCode from 'qrcode';
 import { formatCurrency } from '@/lib/currency';
+import { useToast } from '@/hooks/use-toast';
 
-import { downloadInvoicePDF } from '@/lib/invoice-pdf';
+import { downloadInvoicePDF, amountInWords } from '@/lib/invoice-pdf';
 
 type InvoiceViewProps = {
   open: boolean;
@@ -29,21 +30,30 @@ type InvoiceViewProps = {
 
 export function InvoiceView({ open, onOpenChange, invoice }: InvoiceViewProps) {
   const { company } = useAuth();
-  const c = company || { name: 'Entreprise', address: '', nif: '', rc: '', ai: '', iban: '', bank: '', phone: '', email: '' };
+  const c = useMemo(() => company || { name: 'Entreprise', address: '', nif: '', rc: '', ai: '', iban: '', bank: '', phone: '', email: '' }, [company]);
   const [qrUri, setQrUri] = useState('');
   const [pdfLoading, setPdfLoading] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!open) { setQrUri(''); return; }
+    const isAvoir = (invoice as any).type === 'avoir';
+    const isoDate = invoice.issueDate.split('T')[0];
     const qrData = [
       c.name || 'Entreprise',
       c.nif || '',
-      invoice.issueDate,
-      invoice.totalTTC.toFixed(2),
-      invoice.totalTVA.toFixed(2),
+      c.rc || '',
+      c.ai || '',
+      (c as any).nis || '',
       invoice.number,
+      isoDate,
+      (invoice.totalHT || 0).toFixed(2),
+      (invoice.totalTVA || 0).toFixed(2),
+      (invoice.totalTTC || 0).toFixed(2),
+      (invoice.timbre || 0).toFixed(2),
     ].join('|');
-    QRCode.toDataURL(qrData, { width: 80, margin: 1, color: { dark: '#1e40af', light: '#ffffff' } }).then(setQrUri).catch(() => {});
+    const qrColor = isAvoir ? '#b45309' : '#1e40af';
+    QRCode.toDataURL(qrData, { width: 80, margin: 1, color: { dark: qrColor, light: '#ffffff' } }).then(setQrUri).catch(() => {});
   }, [open, invoice, c]);
 
   const handleDownloadPDF = async () => {
@@ -51,7 +61,7 @@ export function InvoiceView({ open, onOpenChange, invoice }: InvoiceViewProps) {
     try {
       await downloadInvoicePDF(invoice, c);
     } catch (e) {
-      console.error('PDF generation failed:', e);
+      toast({ title: 'Erreur PDF', description: 'Impossible de générer le PDF.', variant: 'destructive' });
     } finally {
       setPdfLoading(false);
     }
@@ -76,8 +86,13 @@ export function InvoiceView({ open, onOpenChange, invoice }: InvoiceViewProps) {
                 </div>
             </div>
             <div className="text-right">
-              <h2 className="text-3xl font-bold text-primary tracking-tight">FACTURE</h2>
+              <h2 className={`text-3xl font-bold tracking-tight ${(invoice as any).type === 'avoir' ? 'text-amber-600' : 'text-primary'}`}>
+                {(invoice as any).type === 'avoir' ? 'AVOIR' : 'FACTURE'}
+              </h2>
               <p className="font-mono text-lg">{invoice.number}</p>
+              {(invoice as any).originalInvoiceNumber && (
+                <p className="font-mono text-xs text-muted-foreground">Facture d'origine: {(invoice as any).originalInvoiceNumber}</p>
+              )}
               <p className="font-mono text-xs text-muted-foreground">{(invoice as any).currency || 'DZD'}</p>
             </div>
           </div>
@@ -118,7 +133,7 @@ export function InvoiceView({ open, onOpenChange, invoice }: InvoiceViewProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {invoice.items.map((item: import('@/types').InvoiceLineItem, idx: number) => {
+              {(invoice.items || []).map((item: import('@/types').InvoiceLineItem, idx: number) => {
                 const lineHT = item.quantity * item.unitPriceHT;
                 const lineTTC = lineHT * (1 + item.tvaRate);
                 return (
@@ -162,7 +177,9 @@ export function InvoiceView({ open, onOpenChange, invoice }: InvoiceViewProps) {
           <div className="flex justify-between items-end text-xs">
             <div className="space-y-1">
               <p className="italic text-muted-foreground">
-                Arrêtée la présente facture à la somme de : (montant en lettres)
+                {(invoice as any).type === 'avoir'
+                  ? `Arrêté l'avoir à la somme de : ${amountInWords(invoice.totalTTC)}`
+                  : `Arrêtée la présente facture à la somme de : ${amountInWords(invoice.totalTTC)}`}
               </p>
               <div className="text-[10px] text-muted-foreground/70 space-y-0.5 mt-3">
                 <p>Conformément à la Loi de Finances 2024.</p>
@@ -173,7 +190,7 @@ export function InvoiceView({ open, onOpenChange, invoice }: InvoiceViewProps) {
             {qrUri && (
               <div className="text-center">
                 <img src={qrUri} alt="QR DGI" width={60} height={60} style={{ imageRendering: 'pixelated' }} />
-                <p className="text-[8px] text-muted-foreground mt-0.5">Conforme DGI</p>
+                <p className="text-[8px] text-muted-foreground mt-0.5">Facture électronique DGI</p>
               </div>
             )}
           </div>

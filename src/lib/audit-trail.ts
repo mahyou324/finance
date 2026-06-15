@@ -1,4 +1,3 @@
-import { localDatabase } from './database';
 import { logger } from './logger';
 
 export interface AuditEntry {
@@ -14,21 +13,46 @@ export interface AuditEntry {
 }
 
 const AUDIT_KEY = 'forsa_audit_logs';
+const AUDIT_DERIVED_KEY = 'audit-local-key';
 
-function generateId(): string {
-  return `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+function getAuditKey(): string {
+  let key = localStorage.getItem(AUDIT_DERIVED_KEY);
+  if (!key) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    key = btoa(String.fromCharCode(...bytes));
+    localStorage.setItem(AUDIT_DERIVED_KEY, key);
+  }
+  return key;
 }
 
-export function logAudit(
+function generateId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const rand = btoa(String.fromCharCode(...bytes)).slice(0, 6).replace(/[+/=]/g, 'x');
+  return `audit-${Date.now()}-${rand}`;
+}
+
+async function encryptAuditLogs(logs: AuditEntry[]): Promise<void> {
+  const { encryptAtRest } = await import('./security');
+  const encrypted = await encryptAtRest(JSON.stringify(logs), getAuditKey());
+  localStorage.setItem(AUDIT_KEY, encrypted);
+}
+
+async function decryptAuditLogs(raw: string): Promise<AuditEntry[]> {
+  const { decryptAtRest } = await import('./security');
+  const decrypted = await decryptAtRest(raw, getAuditKey());
+  try { return JSON.parse(decrypted); } catch { return []; }
+}
+
+export async function logAudit(
   action: AuditEntry['action'],
   tableName: string,
   recordId: string,
   changes: Record<string, { from: any; to: any }> = {},
   userId?: string,
   userName?: string,
-): void {
+): Promise<void> {
   try {
-    const logs = getAuditLogs();
+    const logs = await getAuditLogs();
     const entry: AuditEntry = {
       id: generateId(),
       userId: userId || 'system',
@@ -41,21 +65,22 @@ export function logAudit(
       createdAt: new Date().toISOString(),
     };
     logs.unshift(entry);
-    // Keep max 2000 entries
     if (logs.length > 2000) logs.length = 2000;
-    localStorage.setItem(AUDIT_KEY, JSON.stringify(logs));
+    await encryptAuditLogs(logs);
     logger.info(`[AUDIT] ${action} → ${tableName}`, { recordId, changes: Object.keys(changes).length });
   } catch { /* stockage plein */ }
 }
 
-export function getAuditLogs(): AuditEntry[] {
+export async function getAuditLogs(): Promise<AuditEntry[]> {
   try {
     const raw = localStorage.getItem(AUDIT_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    if (raw.startsWith('[')) return JSON.parse(raw);
+    return await decryptAuditLogs(raw);
   } catch { return []; }
 }
 
-export function getAuditLogsFiltered(filters: {
+export async function getAuditLogsFiltered(filters: {
   action?: string;
   tableName?: string;
   userId?: string;
@@ -63,8 +88,8 @@ export function getAuditLogsFiltered(filters: {
   endDate?: string;
   search?: string;
   limit?: number;
-}): AuditEntry[] {
-  let logs = getAuditLogs();
+}): Promise<AuditEntry[]> {
+  let logs = await getAuditLogs();
   if (filters.action) logs = logs.filter(l => l.action === filters.action);
   if (filters.tableName) logs = logs.filter(l => l.tableName === filters.tableName);
   if (filters.userId) logs = logs.filter(l => l.userId === filters.userId);
@@ -78,13 +103,13 @@ export function getAuditLogsFiltered(filters: {
   return logs;
 }
 
-export function clearAuditLogs(): void {
+export async function clearAuditLogs(): Promise<void> {
   localStorage.removeItem(AUDIT_KEY);
   logger.info('[AUDIT] Logs effacés');
 }
 
-export function getAuditStats() {
-  const logs = getAuditLogs();
+export async function getAuditStats() {
+  const logs = await getAuditLogs();
   return {
     total: logs.length,
     byAction: {
@@ -106,14 +131,14 @@ export async function installAuditHooks(): Promise<void> {
   const adapter = getStorageAdapter();
   
   const getSession = (): { id: string; name: string } => {
-    try { const s = localStorage.getItem('forsa_session'); if (s) { const u = JSON.parse(s); return { id: u.id || 'system', name: u.first_name && u.last_name ? `${u.first_name} ${u.last_name}` : 'Système' }; } } catch {}
+    try { const s = localStorage.getItem('forsa_session'); if (s) { const u = JSON.parse(s); return { id: u.id || 'system', name: u.first_name && u.last_name ? `${u.first_name} ${u.last_name}` : 'Système' }; } } catch { /* session non disponible */ }
     return { id: 'system', name: 'Système' };
   };
 
   const origInsert = adapter.insert.bind(adapter);
   adapter.insert = function (tableName, record) {
     const result = origInsert(tableName, record);
-    try { const s = getSession(); logAudit('create', tableName, result.id, { data: { from: null, to: record } }, s.id, s.name); } catch {}
+    try { const s = getSession(); logAudit('create', tableName, result.id, { data: { from: null, to: record } }, s.id, s.name); } catch (e) { logger.warn('[AUDIT] Échec audit create', { error: String(e) }); }
     return result;
   };
 
@@ -129,7 +154,7 @@ export async function installAuditHooks(): Promise<void> {
         if (oldRecord[k] !== changes[k]) diff[k] = { from: oldRecord[k], to: changes[k] };
       }
       if (Object.keys(diff).length > 0) logAudit('update', tableName, id, diff, s.id, s.name);
-    } catch {}
+    } catch (e) { logger.warn('[AUDIT] Échec audit update', { error: String(e) }); }
     return result;
   };
 
@@ -137,7 +162,7 @@ export async function installAuditHooks(): Promise<void> {
   adapter.delete = function (tableName, id) {
     const oldRecord = adapter.getRecord(tableName, id);
     const result = origDelete(tableName, id);
-    try { const s = getSession(); logAudit('delete', tableName, id, { data: { from: oldRecord, to: null } }, s.id, s.name); } catch {}
+    try { const s = getSession(); logAudit('delete', tableName, id, { data: { from: oldRecord, to: null } }, s.id, s.name); } catch (e) { logger.warn('[AUDIT] Échec audit delete', { error: String(e) }); }
     return result;
   };
 

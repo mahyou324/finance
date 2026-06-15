@@ -56,3 +56,9 @@ test-results/
 
 # legacy SQL schemas (localStorage only)
 database/*.sql
+
+# enterprise config (sensitive company data)
+/config/
+
+# Forza AI engine + models (large binaries)
+/ai/

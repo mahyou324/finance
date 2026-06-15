@@ -11,6 +11,7 @@ import { Loader2, BookText, Download, Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import QRCode from 'qrcode';
+import { useAuth } from '@/components/providers/auth-provider';
 
 const MONTHS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
@@ -28,6 +29,8 @@ interface PayrollLine {
 }
 
 export function LivrePaie() {
+  const { company } = useAuth();
+  const c = company || { name: 'Entreprise', address: '', nif: '', rc: '', ai: '', phone: '', email: '' };
   const [month, setMonth] = useState(new Date().getMonth().toString());
   const [year, setYear] = useState(new Date().getFullYear().toString());
   const [lines, setLines] = useState<PayrollLine[] | null>(null);
@@ -100,7 +103,7 @@ export function LivrePaie() {
 
   return (
     <div className="space-y-6">
-      <Card className="border-primary/10">
+      <Card className="border-primary/10 no-print">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-xl font-headline">
             <BookText className="h-5 w-5 text-primary" />
@@ -141,9 +144,9 @@ export function LivrePaie() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-lg font-bold">Livre de Paie — {MONTHS[parseInt(month)]} {year}</CardTitle>
-              <CardDescription>Conforme SCF – Registre CNAS</CardDescription>
+              <CardDescription>{c.name} | NIF: {c.nif} | RC: {c.rc}</CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 no-print">
               <Button variant="outline" size="sm" onClick={handleExport}>
                 <Download className="h-4 w-4 mr-2" /> CSV
               </Button>

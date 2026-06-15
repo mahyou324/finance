@@ -23,7 +23,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/analyse': 'Analyse IA', '/ai-status': 'Statut IA', '/anti-fraude': 'Anti-Fraude',
   '/automatisation': 'Automatisation', '/securite': 'Sécurité', '/api-management': 'API',
   '/ged': 'GED', '/parametres': 'Paramètres', '/mises-a-jour': 'Mises à jour',
-  '/portal': 'Portail', '/offline': 'Hors-ligne',
+  '/portal': 'Portail', '/offline': 'Hors-ligne', '/kanban': 'Kanban', '/tiers': 'Tiers',
 };
 
 export function Header() {

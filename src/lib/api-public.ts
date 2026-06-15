@@ -2,6 +2,7 @@
 import { logger } from './logger';
 import { logAudit } from './audit-trail';
 import { localDatabase } from './database';
+import { runFraudDetection } from './anti-fraud';
 
 export interface APIToken {
   id: string;
@@ -137,7 +138,6 @@ export function handleAPIRequest(method: string, path: string, body?: any, token
     return { status: 200, data };
   }
   if (path === '/fraud/scan' && t?.permissions.includes('admin')) {
-    const { runFraudDetection } = require('./anti-fraud');
     const alerts = runFraudDetection();
     return { status: 200, data: { alerts, count: alerts.length } };
   }

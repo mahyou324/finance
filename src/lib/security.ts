@@ -5,11 +5,35 @@ import { logger } from './logger';
 // AES-256-GCM Encryption/Decryption at rest
 // ==========================================
 
+function getMasterKey(): string {
+  if (typeof window !== 'undefined') {
+    let key = localStorage.getItem('forsa_master_key');
+    if (!key) {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      key = btoa(String.fromCharCode(...bytes));
+      localStorage.setItem('forsa_master_key', key);
+    }
+    return key;
+  }
+  const envKey = process.env.ENCRYPTION_KEY;
+  if (!envKey || envKey === 'forsa-master-key-default') {
+    throw new Error('[SECURITY] Variable ENCRYPTION_KEY non définie sur le serveur');
+  }
+  return envKey;
+}
+
 async function getEncryptionKey(masterKey?: string): Promise<CryptoKey> {
-  const keyMaterial = masterKey || 'forsa-finance-encryption-key-v1';
+  const keyMaterial = masterKey || getMasterKey();
   const encoder = new TextEncoder();
-  const keyData = await crypto.subtle.digest('SHA-256', encoder.encode(keyMaterial));
-  return crypto.subtle.importKey('raw', keyData, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  const salt = crypto.getRandomValues(new Uint8Array(32));
+  const keyData = await crypto.subtle.importKey('raw', encoder.encode(keyMaterial), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-512' },
+    keyData,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
 }
 
 export async function encryptAtRest(plaintext: string, masterKey?: string): Promise<string> {
@@ -24,7 +48,7 @@ export async function encryptAtRest(plaintext: string, masterKey?: string): Prom
     return btoa(String.fromCharCode(...combined));
   } catch (e) {
     logger.error('[SECURITY] Chiffrement échoué', { error: String(e) });
-    return plaintext;
+    throw new Error('Erreur de chiffrement des données');
   }
 }
 
@@ -38,7 +62,7 @@ export async function decryptAtRest(ciphertext: string, masterKey?: string): Pro
     return new TextDecoder().decode(decrypted);
   } catch (e) {
     logger.error('[SECURITY] Déchiffrement échoué', { error: String(e) });
-    return ciphertext;
+    throw new Error('Erreur de déchiffrement des données');
   }
 }
 
@@ -82,8 +106,10 @@ export function generateTOTPQRURI(secret: string, email: string, issuer: string 
 export function generateBackupCodes(count: number = 8): string[] {
   const codes: string[] = [];
   for (let i = 0; i < count; i++) {
-    const code = Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join('');
-    codes.push(`${code}-${Array.from({ length: 4 }, () => Math.floor(Math.random() * 10)).join('')}`);
+    const bytes = crypto.getRandomValues(new Uint8Array(4));
+    const part1 = Array.from(bytes.slice(0, 2), b => (b % 10).toString()).join('');
+    const part2 = Array.from(bytes.slice(2, 4), b => (b % 10).toString()).join('');
+    codes.push(`${part1}-${part2}`);
   }
   return codes;
 }
@@ -118,7 +144,7 @@ export class SecretManager {
   private masterPassword: string;
 
   constructor(masterPassword?: string) {
-    this.masterPassword = masterPassword || 'forsa-master-default';
+    this.masterPassword = masterPassword || getMasterKey();
   }
 
   async setSecret(key: string, value: string): Promise<void> {

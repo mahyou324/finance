@@ -21,6 +21,12 @@ const integrations = [
         description: "Recevez des notifications financières sur Slack.",
         icon: "https://placehold.co/40x40.png",
         hint: "slack logo"
+    },
+    {
+        name: "WhatsApp Business",
+        description: "Envoyez factures et rappels par WhatsApp aux clients.",
+        icon: "https://placehold.co/40x40.png",
+        hint: "whatsapp"
     }
 ];
 

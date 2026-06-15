@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, ipcMain, dialog } = require('electron');
 const path = require('path');
 const isDev = require('electron-is-dev');
 const { autoUpdater } = require('electron-updater');
+const { spawn } = require('child_process');
 
 if (isDev) {
   process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
@@ -14,6 +15,130 @@ let mainWindow;
 let localServer = null;
 let localServerPort = 0;
 let apiServer = null;
+let forzaAIProcess = null;
+
+// ─── Forza AI (Ollama locale) ─────────────────────────────────────────
+function getAIDirectory() {
+  if (isDev) {
+    return path.join(__dirname, '..', 'ai');
+  }
+  return path.join(process.resourcesPath, 'ai');
+}
+
+function startForzaAI(callback) {
+  const aiDir = getAIDirectory();
+  const ollamaBinary = path.join(aiDir, 'ollama.exe');
+  const modelsDir = path.join(aiDir, 'models');
+
+  if (!fs.existsSync(ollamaBinary)) {
+    console.log('ℹ Forza AI binary not found at:', ollamaBinary);
+    if (callback) callback(false);
+    return;
+  }
+
+  if (!fs.existsSync(modelsDir)) {
+    try { fs.mkdirSync(modelsDir, { recursive: true }); } catch (e) {}
+  }
+
+  process.env.OLLAMA_MODELS = modelsDir;
+  process.env.OLLAMA_HOST = '127.0.0.1:11434';
+
+  try {
+    forzaAIProcess = spawn(ollamaBinary, [], {
+      env: { ...process.env, OLLAMA_MODELS: modelsDir, OLLAMA_HOST: '127.0.0.1:11434' },
+      stdio: 'ignore',
+      detached: false,
+    });
+
+    forzaAIProcess.on('error', (err) => {
+      console.error('Forza AI launch error:', err.message);
+      forzaAIProcess = null;
+      if (callback) callback(false);
+    });
+
+    forzaAIProcess.on('exit', (code) => {
+      console.log('Forza AI process exited with code:', code);
+      forzaAIProcess = null;
+    });
+
+    console.log('✓ Forza AI started (Ollama engine)');
+    if (callback) callback(true);
+  } catch (e) {
+    console.error('Failed to start Forza AI:', e.message);
+    if (callback) callback(false);
+  }
+}
+
+function stopForzaAI() {
+  if (forzaAIProcess) {
+    try {
+      if (process.platform === 'win32') {
+        spawn('taskkill', ['/pid', String(forzaAIProcess.pid), '/f', '/t'], { stdio: 'ignore' });
+      } else {
+        forzaAIProcess.kill('SIGTERM');
+      }
+    } catch (e) {
+      console.error('Error stopping Forza AI:', e.message);
+    }
+    forzaAIProcess = null;
+    console.log('✓ Forza AI stopped');
+  }
+}
+
+function waitForForzaAI(maxRetries = 30, interval = 1000) {
+  return new Promise((resolve) => {
+    const http = require('http');
+    let retries = 0;
+    const check = () => {
+      const req = http.get('http://127.0.0.1:11434/api/tags', (res) => {
+        resolve(true);
+      });
+      req.on('error', () => {
+        retries++;
+        if (retries >= maxRetries) {
+          resolve(false);
+        } else {
+          setTimeout(check, interval);
+        }
+      });
+      req.setTimeout(2000, () => { req.destroy(); retries++; if (retries >= maxRetries) resolve(false); else setTimeout(check, interval); });
+    };
+    check();
+  });
+}
+
+async function askForzaAI(question, contexte, module) {
+  try {
+    const ready = await waitForForzaAI(15, 1000);
+    if (!ready) {
+      return { success: false, error: 'Forza AI n\'est pas disponible. Vérifiez que le service est bien lancé.' };
+    }
+    const payload = JSON.stringify({
+      model: 'llama3.1',
+      prompt: `[Contexte: ${contexte || 'Général'}]\n[Module: ${module || 'Général'}]\n\nQuestion: ${question}\n\nRéponds en français de manière précise et professionnelle.`,
+      stream: false,
+      options: { temperature: 0.7, num_predict: 2048 }
+    });
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1', port: 11434, path: '/api/generate',
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => data += chunk);
+        res.on('end', () => {
+          try { resolve(JSON.parse(data)); } catch { resolve({ response: data }); }
+        });
+      });
+      req.on('error', reject);
+      req.write(payload);
+      req.end();
+    });
+    return { success: true, response: response.response || '', done: true };
+  } catch (e) {
+    return { success: false, error: 'Erreur de communication avec Forza AI: ' + e.message };
+  }
+}
 
 // ─── API Backend Server (Express + SQLite) ────────────────────────────
 function startAPIServer(callback) {
@@ -39,7 +164,17 @@ function startLocalServer(callback) {
   
   localServer = http.createServer((req, res) => {
     let safeUrl = req.url.split('?')[0];
-    let filePath = path.join(__dirname, '../out', safeUrl);
+    safeUrl = decodeURIComponent(safeUrl).replace(/\\/g, '/');
+    safeUrl = path.posix.normalize(safeUrl);
+    if (safeUrl.startsWith('/')) safeUrl = safeUrl.slice(1);
+    let filePath = path.resolve(path.join(__dirname, '../out', safeUrl));
+    
+    const outDir = path.resolve(__dirname, '../out');
+    if (!filePath.startsWith(outDir)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' });
+      res.end('Forbidden');
+      return;
+    }
     
     if (!path.extname(filePath)) {
       let htmlPath = filePath + '.html';
@@ -51,10 +186,10 @@ function startLocalServer(callback) {
       if (err) {
         fs.readFile(path.join(__dirname, '../out', 'index.html'), (indexErr, indexData) => {
           if (indexErr) {
-            res.writeHead(404, { 'Content-Type': 'text/plain' });
+            res.writeHead(404, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' });
             res.end('File not found');
           } else {
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
             res.end(indexData);
           }
         });
@@ -72,7 +207,7 @@ function startLocalServer(callback) {
       else if (ext === '.ico') contentType = 'image/x-icon';
       else if (ext === '.pdf') contentType = 'application/pdf';
       
-      res.writeHead(200, { 'Content-Type': contentType });
+      res.writeHead(200, { 'Content-Type': contentType, 'X-Content-Type-Options': 'nosniff' });
       res.end(data);
     });
   });
@@ -112,6 +247,9 @@ function createWindow(port) {
 
 // ─── App Lifecycle ────────────────────────────────────────────────────
 app.whenReady().then(() => {
+  // Démarrer Forza AI en arrière-plan
+  startForzaAI(() => {});
+
   if (isDev) {
     createWindow(9002);
     createMenu();
@@ -134,7 +272,19 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => {
+  stopForzaAI();
+  if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', () => {
+  stopForzaAI();
+});
+
+app.on('will-quit', () => {
+  stopForzaAI();
+});
+
 app.on('web-contents-created', (event, contents) => { contents.on('new-window', (event) => event.preventDefault()); });
 
 // ─── Menu ─────────────────────────────────────────────────────────────
@@ -165,7 +315,7 @@ function createMenu() {
       label: 'Affichage',
       submenu: [
         { role: 'reload', label: 'Actualiser' }, { role: 'forceReload', label: 'Actualiser (force)' },
-        { role: 'toggleDevTools', label: 'Outils de développement' },
+        ...(isDev ? [{ role: 'toggleDevTools', label: 'Outils de développement' }] : []),
         { type: 'separator' }, { role: 'resetZoom', label: 'Zoom normal' },
         { role: 'zoomIn', label: 'Zoom avant' }, { role: 'zoomOut', label: 'Zoom arrière' },
         { type: 'separator' }, { role: 'togglefullscreen', label: 'Plein écran' }
@@ -196,6 +346,23 @@ ipcMain.handle('show-save-dialog', async () => {
 });
 ipcMain.handle('show-open-dialog', async () => {
   return await dialog.showOpenDialog(mainWindow, { properties: ['openFile'], filters: [{ name: 'Excel Files', extensions: ['xlsx', 'xls'] }, { name: 'CSV Files', extensions: ['csv'] }, { name: 'All Files', extensions: ['*'] }] });
+});
+
+// ─── Forza AI IPC ─────────────────────────────────────────────────────
+ipcMain.handle('forza-ai:ask', async (event, { question, contexte, module }) => {
+  return await askForzaAI(question, contexte, module);
+});
+
+ipcMain.handle('forza-ai:status', async () => {
+  const ready = await waitForForzaAI(3, 500);
+  return { available: ready, engine: 'Forza AI', model: 'llama3.1' };
+});
+
+ipcMain.handle('forza-ai:restart', async () => {
+  stopForzaAI();
+  await new Promise(r => setTimeout(r, 2000));
+  startForzaAI(() => {});
+  return { success: true };
 });
 
 // ─── Auto-updater ─────────────────────────────────────────────────────

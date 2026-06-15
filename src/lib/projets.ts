@@ -16,6 +16,7 @@ export interface ProjectTask {
   assigned_to?: string; status: 'a_faire' | 'en_cours' | 'termine';
   priority: 'basse' | 'moyenne' | 'haute' | 'critique';
   estimated_hours: number; start_date?: string; due_date?: string;
+  parent_id?: string; depends_on?: string; progression: number;
   created_at: string; updated_at: string;
 }
 
@@ -42,7 +43,7 @@ export function getTasks(projectId?: string): ProjectTask[] {
 }
 
 export function createTask(data: Partial<ProjectTask>): ProjectTask {
-  const t = { ...data, id: `task-${Date.now()}`, status: 'a_faire', created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as ProjectTask;
+  const t = { ...data, id: `task-${Date.now()}`, status: 'a_faire', progression: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() } as ProjectTask;
   return localDatabase.insert(TASK_TABLE, t as any) as ProjectTask;
 }
 

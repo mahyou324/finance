@@ -65,7 +65,7 @@ export class IndexedDBAdapter implements IStorageAdapter {
 
   private writeCache(table: string, data: any[]): void {
     if (typeof window === 'undefined') return;
-    try { localStorage.setItem(this.cacheKey(table), JSON.stringify(data)); } catch {}
+    try { localStorage.setItem(this.cacheKey(table), JSON.stringify(data)); } catch { /* cache non critique */ }
   }
 
   // === ASYNC INDEXEDDB OPERATIONS ===
@@ -130,6 +130,7 @@ export class IndexedDBAdapter implements IStorageAdapter {
       updated_at: new Date().toISOString(),
     };
     records.push(newRecord as any);
+    this.writeCache(tableName, records);
 
     // Async IndexedDB write
     this.idbPut(tableName, newRecord).catch(e =>
@@ -138,7 +139,15 @@ export class IndexedDBAdapter implements IStorageAdapter {
 
     autoBackup(tableName);
     notifyDataChange('insert', tableName, [newRecord]);
+    this.notifySyncChange(tableName, newRecord.id, 'insert', newRecord);
     return newRecord as T;
+  }
+
+  private notifySyncChange(tableName: string, recordId: string, operation: string, data: any): void {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('forsa-sync-change', {
+      detail: { table: tableName, recordId, operation, data, timestamp: Date.now() }
+    }));
   }
 
   insertBatch<T extends DatabaseRecord>(tableName: string, records: T[]): T[] {
@@ -160,6 +169,7 @@ export class IndexedDBAdapter implements IStorageAdapter {
 
     autoBackup(tableName);
     notifyDataChange('update', tableName, [records[idx]]);
+    this.notifySyncChange(tableName, id, 'update', records[idx]);
     return records[idx] as unknown as T;
   }
 
@@ -174,6 +184,7 @@ export class IndexedDBAdapter implements IStorageAdapter {
       logger.warn('[IDB] Échec delete async', { table: tableName, error: String(e) })
     );
 
+    this.notifySyncChange(tableName, id, 'delete', null);
     return true;
   }
 
@@ -206,7 +217,7 @@ export class IndexedDBAdapter implements IStorageAdapter {
   rollbackTransaction(): boolean {
     if (!this.activeTransaction || this.activeTransaction.committed) return false;
     for (const [table, snapshot] of this.activeTransaction.snapshots.entries()) {
-      try { localStorage.setItem(this.cacheKey(table), snapshot); } catch {}
+      try { localStorage.setItem(this.cacheKey(table), snapshot); } catch { /* rollback partiel non critique */ }
     }
     this.activeTransaction.committed = true;
     this.activeTransaction.snapshots.clear();
@@ -277,7 +288,7 @@ export class IndexedDBAdapter implements IStorageAdapter {
         try {
           await this.idbClear(table);
           for (const r of records as any[]) await this.idbPut(table, r);
-        } catch {}
+        } catch { /* échec silencieux de la synchro IndexedDB */ }
       })();
     }
   }

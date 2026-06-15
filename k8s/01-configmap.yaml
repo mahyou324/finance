@@ -6,6 +6,7 @@ metadata:
 data:
   FORSA_API_PORT: "9003"
   NODE_ENV: production
+  CORS_ORIGIN: "https://forsa.example.com"
 ---
 apiVersion: v1
 kind: Secret
@@ -14,9 +15,16 @@ metadata:
   namespace: forsa
 type: Opaque
 stringData:
-  JWT_SECRET: "change-this-to-a-secure-random-string-at-least-32-chars"
-  JWT_REFRESH_SECRET: "change-this-to-another-secure-random-string"
+  # Générez ces secrets AVANT le déploiement :
+  #   JWT_SECRET : node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+  #   JWT_REFRESH_SECRET : node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+  #   SMTP_PASS : votre mot de passe SMTP
+  # Appliquez avec : kubectl apply -f 01-configmap.yaml
+  JWT_SECRET: "CHANGEZ_MOI_PAR_64_HEX"
+  JWT_REFRESH_SECRET: "CHANGEZ_MOI_PAR_64_HEX"
   SMTP_HOST: ""
   SMTP_PORT: "587"
   SMTP_USER: ""
   SMTP_PASS: ""
+  # Clé API Google AI (Gemini) — optionnelle, utilisée par le proxy backend
+  # GOOGLEAI_API_KEY: "AIzaSy..."

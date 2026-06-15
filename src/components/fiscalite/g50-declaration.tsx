@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, FileText, Printer, Download } from 'lucide-react';
+import { Loader2, FileText, Printer, Brain, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 import QRCode from 'qrcode';
 
 const MONTHS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
@@ -18,6 +19,8 @@ export function G50Declaration() {
   const [year, setYear] = useState(new Date().getFullYear().toString());
   const [result, setResult] = useState<G50Result | null>(null);
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiVerification, setAiVerification] = useState<string | null>(null);
   const [qrUri, setQrUri] = useState('');
   const { toast } = useToast();
 
@@ -40,9 +43,35 @@ export function G50Declaration() {
     }
   };
 
+  const handleAIVerify = async () => {
+    if (!result) return;
+    setAiLoading(true);
+    setAiVerification(null);
+    try {
+      const { verifyG50WithAI } = await import('@/lib/forza-ai');
+      const resp = await verifyG50WithAI(result);
+      if (resp.success && resp.response) {
+        setAiVerification(resp.response);
+        toast({ title: 'Vérification terminée', description: 'Forza AI a analysé votre déclaration.' });
+      } else {
+        const anomalies: string[] = [];
+        if (result.tvaAPayer > result.caImposable * 0.19 * 1.5) anomalies.push('TVA anormalement élevée');
+        if (result.tap > result.caImposable * 0.02 * 1.5) anomalies.push('TAP anormalement élevée');
+        if (result.irgSalaires > result.details.payrollSummary.totalGross * 0.35) anomalies.push('IRG anormalement élevé');
+        setAiVerification(anomalies.length > 0
+          ? '⚠️ Anomalies détectées:\n' + anomalies.join('\n')
+          : '✅ Aucune anomalie détectée. Les montants semblent cohérents.');
+      }
+    } catch {
+      setAiVerification('⚠️ Forza AI non disponible. Vérification locale uniquement.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <Card className="border-primary/10">
+      <Card className="border-primary/10 no-print">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-xl font-headline">
             <FileText className="h-5 w-5 text-primary" />
@@ -145,12 +174,33 @@ export function G50Declaration() {
             </CardContent>
           </Card>
 
-          <div className="flex gap-2 justify-end items-center">
-            {qrUri && <img src={qrUri} alt="QR" width={60} height={60} style={{ imageRendering: 'pixelated' }} className="hidden print:block" />}
-            <Button variant="outline" onClick={() => window.print()}>
-              <Printer className="h-4 w-4 mr-2" /> Imprimer
+          <div className="flex flex-wrap gap-2 justify-between items-center no-print">
+            <Button variant="outline" onClick={handleAIVerify} disabled={aiLoading}>
+              {aiLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Brain className="h-4 w-4 mr-2" />}
+              Vérifier avec Forza AI
             </Button>
+            <div className="flex gap-2 items-center">
+              <Button variant="outline" onClick={() => window.print()}>
+                <Printer className="h-4 w-4 mr-2" /> Imprimer
+              </Button>
+            </div>
           </div>
+
+          {qrUri && <div className="flex justify-end -mt-2 mb-2"><img src={qrUri} alt="QR" width={60} height={60} style={{ imageRendering: 'pixelated' }} className="hidden print:block" /></div>}
+
+          {aiVerification && (
+            <Card className="border-primary/20 bg-primary/5 mt-4 no-print">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-primary" />
+                  Vérification Forza AI
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-sm whitespace-pre-wrap font-mono text-muted-foreground">{aiVerification}</div>
+              </CardContent>
+            </Card>
+          )}
         </>
       )}
     </div>

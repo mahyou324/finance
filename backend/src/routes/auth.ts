@@ -6,8 +6,7 @@ import { getDatabase } from '../database';
 import { signToken, signRefreshToken, verifyRefreshToken } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 
-import { randomBytes } from 'crypto';
-const JWT_SECRET = process.env.JWT_SECRET || randomBytes(32).toString('hex');
+const JWT_SECRET = process.env.JWT_SECRET || (() => { throw new Error('JWT_SECRET env var is required'); })();
 
 const router = Router();
 

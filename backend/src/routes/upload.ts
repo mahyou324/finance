@@ -9,9 +9,33 @@ import { requireAuth } from '../middleware/auth';
 const router = Router();
 
 const UPLOAD_DIR = path.join(process.cwd(), 'data', 'uploads');
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const MAGIC_BYTES: Record<string, { bytes: number[]; offset: number }> = {
+  'image/jpeg': { bytes: [0xFF, 0xD8, 0xFF], offset: 0 },
+  'image/png': { bytes: [0x89, 0x50, 0x4E, 0x47], offset: 0 },
+  'image/gif': { bytes: [0x47, 0x49, 0x46, 0x38], offset: 0 },
+  'image/webp': { bytes: [0x52, 0x49, 0x46, 0x46], offset: 0 },
+  'application/pdf': { bytes: [0x25, 0x50, 0x44, 0x46], offset: 0 },
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { bytes: [0x50, 0x4B, 0x03, 0x04], offset: 0 },
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': { bytes: [0x50, 0x4B, 0x03, 0x04], offset: 0 },
+};
+
+function checkMagicBytes(filepath: string, mimeType: string): boolean {
+  const signature = MAGIC_BYTES[mimeType];
+  if (!signature) return true;
+  try {
+    const fd = fs.openSync(filepath, 'r');
+    const buf = Buffer.alloc(signature.bytes.length);
+    fs.readSync(fd, buf, 0, buf.length, signature.offset);
+    fs.closeSync(fd);
+    return signature.bytes.every((b, i) => buf[i] === b);
+  } catch {
+    return false;
+  }
+}
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
@@ -26,17 +50,16 @@ const upload = multer({
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (_req, file, cb) => {
     const allowed = [
-      'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml',
+      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
       'application/pdf',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'text/csv', 'application/json',
     ];
-    if (allowed.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error(`Type de fichier non autorisé: ${file.mimetype}`));
+    if (!allowed.includes(file.mimetype)) {
+      return cb(new Error(`Type de fichier non autorisé: ${file.mimetype}`));
     }
+    cb(null, true);
   },
 });
 
@@ -45,13 +68,18 @@ router.post('/api/v1/upload', requireAuth, (req: Request, res: Response) => {
   upload.single('file')(req, res, (err) => {
     if (err) {
       if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-        return res.status(413).json({ success: false, error: 'Fichier trop volumineux (max 50 MB)' });
+        return res.status(413).json({ success: false, error: 'Fichier trop volumineux (max 10 MB)' });
       }
       return res.status(400).json({ success: false, error: err.message });
     }
     if (!req.file) return res.status(400).json({ success: false, error: 'Aucun fichier fourni' });
 
     try {
+      if (!checkMagicBytes(req.file.path, req.file.mimetype)) {
+        fs.unlinkSync(req.file.path);
+        return res.status(400).json({ success: false, error: 'Le contenu du fichier ne correspond pas au type déclaré' });
+      }
+
       const db = getDatabase();
       const id = uuid();
       const category = (req.body.category as string) || 'general';
@@ -66,6 +94,7 @@ router.post('/api/v1/upload', requireAuth, (req: Request, res: Response) => {
         data: { id, filename: req.file.filename, original_name: req.file.originalname, mime_type: req.file.mimetype, size: req.file.size, category }
       });
     } catch (e: any) {
+      if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
       res.status(500).json({ success: false, error: e.message });
     }
   });
@@ -95,7 +124,7 @@ router.post('/api/v1/upload/multiple', requireAuth, (req: Request, res: Response
 
       res.status(201).json({ success: true, data: results });
     } catch (e: any) {
-      res.status(500).json({ success: false, error: e.message });
+      res.status(500).json({ success: false, error: 'Erreur lors de l\'upload multiple' });
     }
   });
 });
@@ -118,8 +147,8 @@ router.get('/api/v1/uploads', requireAuth, (req: Request, res: Response) => {
 
     const rows = db.prepare(sql).all(...params);
     res.json({ success: true, data: rows, total: rows.length });
-  } catch (e: any) {
-    res.status(500).json({ success: false, error: e.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Erreur lors de la récupération des fichiers' });
   }
 });
 
@@ -131,8 +160,8 @@ router.get('/api/v1/uploads/:id', requireAuth, (req: Request, res: Response) => 
     if (!file) return res.status(404).json({ success: false, error: 'Fichier introuvable' });
     if (!fs.existsSync(file.path)) return res.status(404).json({ success: false, error: 'Fichier manquant sur le disque' });
     res.download(file.path, file.original_name);
-  } catch (e: any) {
-    res.status(500).json({ success: false, error: e.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Erreur lors du téléchargement' });
   }
 });
 
@@ -142,11 +171,11 @@ router.delete('/api/v1/uploads/:id', requireAuth, (req: Request, res: Response) 
     const db = getDatabase();
     const file = db.prepare('SELECT * FROM uploads WHERE id = ? AND company_id = ?').get(req.params.id, req.user!.companyId) as any;
     if (!file) return res.status(404).json({ success: false, error: 'Fichier introuvable' });
-    try { if (fs.existsSync(file.path)) fs.unlinkSync(file.path); } catch { /* ignore */ }
+    try { if (fs.existsSync(file.path)) fs.unlinkSync(file.path); } catch { /* fichier déjà supprimé */ }
     db.prepare('DELETE FROM uploads WHERE id = ?').run(req.params.id);
     res.json({ success: true, message: 'Fichier supprimé' });
-  } catch (e: any) {
-    res.status(500).json({ success: false, error: e.message });
+  } catch {
+    res.status(500).json({ success: false, error: 'Erreur lors de la suppression' });
   }
 });
 

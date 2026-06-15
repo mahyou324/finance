@@ -15,15 +15,19 @@ function fm(v: number) { return new Intl.NumberFormat('fr-DZ', { style: 'currenc
 
 export default function TresoreriePage() {
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setAccounts(localDatabase.getTable('bank_accounts'));
+    setLoading(false);
     const handler = () => setAccounts(localDatabase.getTable('bank_accounts'));
     window.addEventListener('forsa-db-changed', handler);
     return () => window.removeEventListener('forsa-db-changed', handler);
   }, []);
 
   const totalBalance = useMemo(() => accounts.reduce((s: number, a: any) => s + (a.balance || 0), 0), [accounts]);
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="flex flex-col items-center gap-2"><div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" /><p className="text-xs text-muted-foreground">Chargement...</p></div></div>;
 
   return (
     <div className="flex flex-col gap-6">
@@ -32,8 +36,8 @@ export default function TresoreriePage() {
           <h1 className="text-3xl font-bold font-headline">Trésorerie</h1>
           <p className="text-sm text-muted-foreground mt-1">{accounts.length} compte(s) bancaire(s)</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => exportToExcelSimple(accounts, 'tresorerie')} className="h-9">
-          <Download className="mr-2 h-4 w-4" /> Export
+        <Button variant="outline" size="sm" onClick={() => exportToExcelSimple(accounts, 'tresorerie')} className="h-9" aria-label="Exporter la trésorerie">
+          <Download className="mr-2 h-4 w-4" /> Exporter
         </Button>
       </div>
 

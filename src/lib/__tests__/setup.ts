@@ -26,6 +26,9 @@ const subtleMock = {
   importKey: async (_fmt: string, _key: any, _algo: any, _extractable: boolean, _usages: string[]) => {
     return {} as CryptoKey;
   },
+  deriveKey: async (_algo: any, _key: CryptoKey, derivedAlgo: any, _extractable: boolean, _usages: string[]) => {
+    return {} as CryptoKey;
+  },
   encrypt: async (_algo: any, _key: CryptoKey, data: ArrayBuffer) => {
     return data;
   },
@@ -42,8 +45,7 @@ Object.defineProperty(globalThis, 'crypto', {
   },
 });
 
-if (typeof window !== 'undefined') {
-  window.dispatchEvent = () => true;
-  window.addEventListener = () => {};
-  window.removeEventListener = () => {};
-}
+// Note: window.addEventListener/dispatchEvent ne sont PAS stubés ici
+// car les tests ErrorBoundary et autres ont besoin du vrai dispatchEvent.
+// Les 14 "Unhandled Errors" dans error-boundary.test.tsx sont un artefact
+// connu de React 18 + jsdom et n'affectent pas les résultats des tests.

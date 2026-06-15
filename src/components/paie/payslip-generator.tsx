@@ -293,7 +293,7 @@ export function PayslipGenerator({ selectedEmployee: initialSelectedEmployee }: 
                     </div>
                 </CardContent>
                 <CardFooter className="justify-end">
-                    <Button variant="outline">
+                    <Button variant="outline" onClick={() => window.print()}>
                         <Printer className="mr-2 h-4 w-4" />
                         Imprimer
                     </Button>

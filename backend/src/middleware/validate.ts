@@ -20,7 +20,7 @@ export function validate(rules: ValidationRule[]) {
       }
       if (value === undefined || value === null) continue;
       if (rule.type === 'email') {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
         if (!emailRegex.test(String(value))) {
           errors.push(rule.message || `Le champ "${rule.field}" doit être un email valide`);
         }

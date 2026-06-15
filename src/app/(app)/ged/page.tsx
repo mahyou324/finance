@@ -66,7 +66,7 @@ export default function GEDPage() {
       setShowUpload(false); setUploadFile(null); setUploadForm({ title: '', category: 'autre', notes: '', tags: '' });
       refresh();
       toast({ title: 'Document ajouté', description: doc.title });
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Erreur', description: e.message }); }
+    } catch (e: unknown) { toast({ variant: 'destructive', title: 'Erreur', description: e instanceof Error ? e.message : 'Erreur inconnue' }); }
     finally { setUploadProgress(0); }
   };
 
@@ -79,7 +79,7 @@ export default function GEDPage() {
       updateDocumentNotes(doc.id, newNotes);
       refresh();
       toast({ title: 'OCR terminé', description: `${analysis.documentType || 'Document'} détecté` });
-    } catch (e: any) { toast({ variant: 'destructive', title: 'Erreur OCR', description: e.message }); }
+    } catch (e: unknown) { toast({ variant: 'destructive', title: 'Erreur OCR', description: e instanceof Error ? e.message : 'Erreur inconnue' }); }
     finally { setOcrLoading(false); }
   };
 

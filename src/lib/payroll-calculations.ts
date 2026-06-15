@@ -57,6 +57,13 @@ export interface PayrollOutput {
       employee: number;
       employer: number;
       rate: number;
+      breakdown: {
+        securiteSociale: number;
+        assuranceChomage: number;
+        retraite: number;
+        mutuelle: number;
+        total: number;
+      };
     };
     irg: {
       amount: number;
@@ -64,6 +71,7 @@ export interface PayrollOutput {
       taxableIncome: number;
       annualTaxableIncome?: number;
       annualIRG?: number;
+      abatement40?: boolean;
     };
     other: number;
     totalDeductions: number;
@@ -81,9 +89,15 @@ const SOCIAL_RATES = {
   CNAS_EMPLOYEE: TAX_CONFIG.cnas.employee,
   CNAS_EMPLOYER: TAX_CONFIG.cnas.employer,
   CACOBATPH: TAX_CONFIG.cacobatph,
+  CNAS_SECURITE_SOCIALE: 0.0700,
+  CNAS_ASSURANCE_CHOMAGE: 0.0025,
+  CNAS_RETRAITE: 0.0100,
+  CNAS_MUTUELLE: 0.0075,
 };
 
 const IRG_BRACKETS = TAX_CONFIG.irg.brackets;
+const IRG_ABATEMENT_40_THRESHOLD = 300000;
+const IRG_ABATEMENT_40_RATE = 0.40;
 
 const PROFESSIONAL_EXPENSES_RATE = 0.10;
 const PROFESSIONAL_EXPENSES_MAX = 1000;
@@ -130,6 +144,14 @@ export function calculatePayroll(input: PayrollInput, employee?: Employee): Payr
   const cnasBaseC = proportionalBasicSalaryC + overtimeAmountC;
   const cnasEmployeeC = Math.floor(cnasBaseC * toCentimes(SOCIAL_RATES.CNAS_EMPLOYEE) / 100);
   const cnasEmployerC = Math.floor(cnasBaseC * toCentimes(SOCIAL_RATES.CNAS_EMPLOYER) / 100);
+  const cnasBreakdown: { securiteSociale: number; assuranceChomage: number; retraite: number; mutuelle: number; total: number } = {
+    securiteSociale: Math.floor(cnasBaseC * toCentimes(SOCIAL_RATES.CNAS_SECURITE_SOCIALE) / 100),
+    assuranceChomage: Math.floor(cnasBaseC * toCentimes(SOCIAL_RATES.CNAS_ASSURANCE_CHOMAGE) / 100),
+    retraite: Math.floor(cnasBaseC * toCentimes(SOCIAL_RATES.CNAS_RETRAITE) / 100),
+    mutuelle: Math.floor(cnasBaseC * toCentimes(SOCIAL_RATES.CNAS_MUTUELLE) / 100),
+    total: 0,
+  };
+  cnasBreakdown.total = cnasBreakdown.securiteSociale + cnasBreakdown.assuranceChomage + cnasBreakdown.retraite + cnasBreakdown.mutuelle;
 
   const irgAmountC = calculateIRGC(grossSalaryC, cnasBaseC);
 
@@ -176,6 +198,13 @@ export function calculatePayroll(input: PayrollInput, employee?: Employee): Payr
         employee: fromCentimes(cnasEmployeeC),
         employer: fromCentimes(cnasEmployerC),
         rate: SOCIAL_RATES.CNAS_EMPLOYEE,
+        breakdown: {
+          securiteSociale: fromCentimes(cnasBreakdown.securiteSociale),
+          assuranceChomage: fromCentimes(cnasBreakdown.assuranceChomage),
+          retraite: fromCentimes(cnasBreakdown.retraite),
+          mutuelle: fromCentimes(cnasBreakdown.mutuelle),
+          total: fromCentimes(cnasBreakdown.total),
+        },
       },
       irg: {
         amount: fromCentimes(irgAmountC),
@@ -210,7 +239,13 @@ function calculateIRGC(grossSalaryC: number, cnasBaseC: number): number {
   }
 
   // Annualisation : IRG algérien calculé sur base annuelle
-  const annualTaxableC = monthlyTaxableC * 12;
+  let annualTaxableC = monthlyTaxableC * 12;
+
+  // Abattement 40% pour salaires < 300 000 DA/an (Loi de finances 2025)
+  const annualTaxable = fromCentimes(annualTaxableC);
+  if (annualTaxable <= IRG_ABATEMENT_40_THRESHOLD) {
+    annualTaxableC = Math.floor(annualTaxableC * (1 - IRG_ABATEMENT_40_RATE));
+  }
 
   let annualIrgC = 0;
   for (const bracket of IRG_BRACKETS) {

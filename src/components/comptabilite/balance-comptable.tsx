@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Printer } from "lucide-react";
+import { useAuth } from '@/components/providers/auth-provider';
 
 const balanceData = [
     { account: '401', name: 'Fournisseurs', debit: 0, credit: 50000 },
@@ -27,6 +28,8 @@ const formatCurrency = (amount: number) => {
 };
 
 export function BalanceComptable() {
+    const { company } = useAuth();
+    const c = company || { name: 'Entreprise', nif: '', rc: '', address: '' };
     const balancedAccounts = calculateBalance(balanceData);
 
     const totalMvtDebit = balancedAccounts.reduce((sum, item) => sum + item.debit, 0);
@@ -39,9 +42,9 @@ export function BalanceComptable() {
             <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                     <CardTitle>Balance Générale</CardTitle>
-                    <CardDescription>État récapitulatif des comptes de l'entreprise.</CardDescription>
+                    <CardDescription>{c.name} | NIF: {c.nif} | RC: {c.rc}</CardDescription>
                 </div>
-                 <Button variant="outline">
+                 <Button variant="outline" onClick={() => window.print()}>
                     <Printer className="mr-2 h-4 w-4" />
                     Imprimer la Balance
                 </Button>

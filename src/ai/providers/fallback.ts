@@ -329,6 +329,25 @@ export class FallbackProvider implements AIProviderInterface {
 
   private generic(ctx: RichContext, query: string): string {
     const cs = this.confidenceSuffix(ctx);
+    const lastTopic = this.topicSequence.length > 1 ? this.topicSequence[this.topicSequence.length - 2] : null;
+    const lastAssistantMsg = [...this.history].reverse().find(m => m.role === 'assistant');
+
+    // Follow-up response based on last topic
+    if (lastTopic && /\b(suite|encore|plus|détail|approfondir|continue|explique|précise)\b/i.test(query)) {
+      const followUps: Record<string, string> = {
+        investment: this.investment(ctx),
+        hr: this.hr(ctx),
+        stock: this.stock(ctx, query),
+        finance: this.finance(ctx, query),
+        strategy: this.strategy(ctx),
+        comptabilite: this.comptabilite(ctx, query),
+        fiscalite: this.fiscalite(ctx, query),
+        tresorerie: this.tresorerie(ctx, query),
+        vente: this.vente(ctx, query),
+      };
+      if (followUps[lastTopic]) return followUps[lastTopic] + `\n\n---\n_Souhaitez-vous encore plus de détails ?_`;
+    }
+
     if (this.language === 'ar' && /\b(مساعدة|مرحبا|help|é aide)\b/i.test(query)) {
       return `## 🤖 ForsaAI — مجالات الخبرة\n\n| الأمر | الوصف |\n|---|---|\n| *"التحليل المالي"* | تشخيص كامل للمحاسبة |\n| *"اقتراحات الاستثمار"* | توصيات مع العائد على الاستثمار والمخاطر |\n| *"تقرير الموارد البشرية"* | الموظفين، الرواتب، الامتثال |\n| *"حالة المخزون"* | المستويات، التنبيهات، إعادة التوريد |\n| *"كشف الحالات الشاذة"* | الاحتيال، الأخطاء، المخاطر |\n| *"الأتمتة"* | تكوين العمليات |\n\nاطرح سؤالك مباشرة.${cs}`;
     }
@@ -352,6 +371,19 @@ export class FallbackProvider implements AIProviderInterface {
     }
     if (/\b(non|rien|stop|arrêt|plus tard)\b/i.test(query)) {
       return `## 👌 D'accord\n\nJe reste à disposition. Tapez "aide" ou posez-moi une question quand vous voulez.\n\nBonne journée ! 😊`;
+    }
+    // Smart follow-up: detect intent in short queries
+    if (lastTopic && query.split(/\s+/).length <= 3) {
+      const quickMap: Record<string, string> = {
+        investment: this.investment(ctx),
+        hr: pick([this.hr(ctx), `## 👥 RH\n\n**${ctx.companyName}** — ${ctx.employeeCount} employés, masse salariale ${ctx.totalSalary.toLocaleString()} DZD\n\nVoulez-vous voir le détail de la paie ou les charges CNAS ?`]),
+        stock: this.stock(ctx, query),
+        finance: this.finance(ctx, query),
+        comptabilite: this.comptabilite(ctx, query),
+        fiscalite: this.fiscalite(ctx, query),
+        tresorerie: this.tresorerie(ctx, query),
+      };
+      if (quickMap[lastTopic]) return quickMap[lastTopic] + cs;
     }
     if (this.language === 'ar') {
       return pick([

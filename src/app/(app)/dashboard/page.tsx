@@ -4,43 +4,23 @@ import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, AreaChart, Area } from 'recharts';
 import { ChartContainer, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { DollarSign, TrendingUp, CreditCard, Package, Target, Wallet, Receipt, AlertCircle, Download, ArrowUpRight, ArrowDownRight, BarChart3, Users } from 'lucide-react';
+import { DollarSign, TrendingUp, CreditCard, Package, Target, Wallet, Receipt, AlertCircle, Download, Users, Brain } from 'lucide-react';
 import { exportToExcelSimple } from '@/lib/export-utils';
 import { localDatabase } from '@/lib/database';
 import { STOCK_CONFIG } from '@/lib/config';
+import { ForzaAIDashboard } from '@/components/dashboard/forza-ai-dashboard';
+import { KpiCard } from '@/components/dashboard/kpi-card';
 
 const MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
 function fm(v: number) { return new Intl.NumberFormat('fr-DZ', { style: 'currency', currency: 'DZD', minimumFractionDigits: 0 }).format(v); }
 function fmn(v: number) { return new Intl.NumberFormat('fr-DZ').format(v); }
 function pct(v: number) { return `${v.toFixed(1)}%`; }
-
-const KPI_COLORS = {
-  blue: 'from-blue-500/10 to-blue-500/5 text-blue-600', emerald: 'from-emerald-500/10 to-emerald-500/5 text-emerald-600',
-  rose: 'from-rose-500/10 to-rose-500/5 text-rose-600', amber: 'from-amber-500/10 to-amber-500/5 text-amber-600',
-  purple: 'from-purple-500/10 to-purple-500/5 text-purple-600', cyan: 'from-cyan-500/10 to-cyan-500/5 text-cyan-600',
-  orange: 'from-orange-500/10 to-orange-500/5 text-orange-600',
-};
-
-function KpiCard({ title, value, icon, trend, subtitle, color = 'blue' }: { title: string; value: string; icon: React.ReactNode; trend?: number; subtitle?: string; color?: string }) {
-  return (
-    <div className="kpi-card">
-      <div className="flex items-start justify-between mb-1.5">
-        <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{title}</span>
-        <div className={`kpi-icon bg-gradient-to-br ${KPI_COLORS[color as keyof typeof KPI_COLORS]}`}>{icon}</div>
-      </div>
-      <div className="text-xl font-bold tracking-tight">{value}</div>
-      <div className="flex items-center gap-2 mt-1">
-        {trend !== undefined && (
-          <span className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${trend >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>
-            {trend >= 0 ? <ArrowUpRight className="h-2.5 w-2.5" /> : <ArrowDownRight className="h-2.5 w-2.5" />}{pct(Math.abs(trend))}
-          </span>
-        )}
-        {subtitle && <span className="text-[10px] text-muted-foreground">{subtitle}</span>}
-      </div>
-    </div>
-  );
+function normalizeStatus(s: string): string {
+  const map: Record<string, string> = { 'payée': 'Payée', 'en_retard': 'En retard', 'en_attente': 'En attente', 'brouillon': 'Brouillon', 'annulée': 'Annulée', 'impayée': 'Impayée', 'due': 'En attente', 'sent': 'Envoyée', 'paid': 'Payée', 'cancelled': 'Annulée', 'draft': 'Brouillon' };
+  return map[s.toLowerCase().replace(/ /g, '_')] || s;
 }
 
 const chartConfig = { revenue: { label: 'Revenu', color: 'hsl(var(--chart-1))' }, expenses: { label: 'Dépenses', color: 'hsl(var(--chart-2))' }, profit: { label: 'Profit', color: 'hsl(var(--chart-3))' } } satisfies ChartConfig;
@@ -57,7 +37,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const load = () => {
-      setInvoices(localDatabase.getTable('invoices')); setEmployees(localDatabase.getTable('employees'));
+      const raw = localDatabase.getTable('invoices') as any[];
+      setInvoices(raw.map((i: any) => ({ ...i, status: normalizeStatus(i.status) })));
+      setEmployees(localDatabase.getTable('employees'));
       setProducts(localDatabase.getTable('products')); setClients(localDatabase.getTable('clients'));
       setLeads(localDatabase.getTable('crm_leads')); setPurchaseOrders(localDatabase.getTable('purchase_orders'));
       setProjects(localDatabase.getTable('projects')); setLoading(false);
@@ -106,23 +88,30 @@ export default function DashboardPage() {
           <h1 className="text-xl font-bold">Tableau de bord</h1>
           <p className="text-[11px] text-muted-foreground mt-0.5">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => exportToExcelSimple(recentInvoices, 'factures')} className="h-7 text-[11px] px-2.5">
-          <Download className="mr-1.5 h-3 w-3" /> Export
+        <Button variant="outline" size="sm" onClick={() => exportToExcelSimple(recentInvoices, 'factures')} className="h-7 text-[11px] px-2.5" aria-label="Exporter les factures">
+          <Download className="mr-1.5 h-3 w-3" /> Exporter
         </Button>
       </div>
 
+      <Tabs defaultValue="kpi" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 mb-2">
+          <TabsTrigger value="kpi">Indicateurs</TabsTrigger>
+          <TabsTrigger value="forza-ai"><Brain className="mr-1.5 h-3.5 w-3.5" />Forza AI</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="kpi" className="space-y-4 mt-0">
+
       {/* Alerts */}
-      {(stats.overdueCount > 0 || stats.lowStockCount > 0) && (
-        <div className="flex flex-wrap gap-1.5">
-          {stats.overdueCount > 0 && <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-destructive/10 text-[11px] font-medium text-destructive"><AlertCircle className="h-3 w-3" />{stats.overdueCount} facture(s) en retard ({fm(stats.overdueAmount)})</div>}
-          {stats.lowStockCount > 0 && <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 text-[11px] font-medium text-amber-600"><Package className="h-3 w-3" />{stats.lowStockCount} produit(s) stock bas</div>}
-        </div>
-      )}
+      <div className="flex flex-wrap gap-1.5">
+        {stats.netProfit < 0 && <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-destructive/10 text-[11px] font-bold text-destructive ring-1 ring-destructive/40"><AlertCircle className="h-3 w-3" />Perte nette : {fm(stats.netProfit)}</div>}
+        {stats.overdueCount > 0 && <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-destructive/10 text-[11px] font-medium text-destructive"><AlertCircle className="h-3 w-3" />{stats.overdueCount} facture(s) en retard ({fm(stats.overdueAmount)})</div>}
+        {stats.lowStockCount > 0 && <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/10 text-[11px] font-medium text-amber-600"><Package className="h-3 w-3" />{stats.lowStockCount} produit(s) stock bas</div>}
+      </div>
 
       {/* Primary KPIs */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <KpiCard title="Revenu Total" value={fm(stats.totalRevenue)} icon={<DollarSign className="h-4 w-4" />} color="blue" trend={15.2} />
-        <KpiCard title="Profit Net" value={fm(stats.netProfit)} icon={<TrendingUp className="h-4 w-4" />} color="emerald" trend={stats.netProfit > 0 ? 8.3 : -2.1} />
+        <KpiCard title="Profit Net" value={fm(stats.netProfit)} icon={<TrendingUp className="h-4 w-4" />} color="emerald" trend={stats.netProfit > 0 ? 8.3 : -2.1} negative={stats.netProfit < 0} />
         <KpiCard title="Masse Salariale" value={fm(stats.salaryMass)} icon={<CreditCard className="h-4 w-4" />} color="rose" subtitle={`${stats.activeEmp} employés`} />
         <KpiCard title="Valeur Stock" value={fm(stats.stockVal)} icon={<Package className="h-4 w-4" />} color="purple" subtitle={`${products.length} refs`} />
       </div>
@@ -204,6 +193,12 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       )}
+        </TabsContent>
+
+        <TabsContent value="forza-ai" className="mt-0">
+          <ForzaAIDashboard />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

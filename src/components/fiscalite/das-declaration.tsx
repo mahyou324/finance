@@ -68,7 +68,7 @@ export function DasDeclaration() {
 
   return (
     <div className="space-y-6">
-      <Card className="border-primary/10">
+      <Card className="border-primary/10 no-print">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-xl font-headline">
             <FileText className="h-5 w-5 text-primary" />
@@ -151,7 +151,7 @@ export function DasDeclaration() {
 
               {qrUri && <div className="flex justify-end print:block hidden"><img src={qrUri} alt="QR" width={60} height={60} style={{ imageRendering: 'pixelated' }} /></div>}
 
-              <div className="flex gap-2 justify-end">
+              <div className="flex gap-2 justify-end no-print">
                 <Button variant="outline" onClick={handleExportText}>
                   <Download className="h-4 w-4 mr-2" /> Exporter (Fichier Texte)
                 </Button>

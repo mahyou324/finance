@@ -8,8 +8,11 @@ import { Printer } from "lucide-react";
 import { localDatabase } from '@/lib/database';
 import { calculateIRG } from '@/lib/algeria-compliance';
 import { formatCurrency } from '@/lib/currency';
+import { useAuth } from '@/components/providers/auth-provider';
 
 export function IrgDeclaration() {
+  const { company } = useAuth();
+  const c = company || { name: 'Entreprise', nif: '', rc: '' };
   const [data, setData] = useState<{ employee: string; grossSalary: number; irg: number }[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,7 +47,7 @@ export function IrgDeclaration() {
     <Card>
       <CardHeader>
         <CardTitle>Déclaration de l'IRG Salaires</CardTitle>
-        <CardDescription>Récapitulatif de l'Impôt sur le Revenu Global retenu sur les salaires du mois.</CardDescription>
+        <CardDescription>{c.name} | NIF: {c.nif} | RC: {c.rc}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {loading ? (
@@ -79,7 +82,7 @@ export function IrgDeclaration() {
         )}
       </CardContent>
        <CardFooter className="flex justify-end">
-        <Button variant="outline">
+        <Button variant="outline" onClick={() => window.print()}>
             <Printer className="mr-2 h-4 w-4" />
             Imprimer le récapitulatif
         </Button>

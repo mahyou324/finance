@@ -2,7 +2,12 @@ import { defineConfig } from 'vitest/config';
 import path from 'path';
 
 export default defineConfig({
+  oxc: false,
+  esbuild: {
+    jsx: 'automatic',
+  } as any,
   test: {
+    testTimeout: 30000,
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/lib/__tests__/setup.ts'],

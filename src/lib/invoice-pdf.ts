@@ -6,11 +6,13 @@ import QRCode from 'qrcode';
 const FONT = 'helvetica';
 const PRIMARY = '#1e40af';
 const ACCENT = '#2563eb';
+const AVOIR_PRIMARY = '#b45309';
+const AVOIR_ACCENT = '#d97706';
 const GRAY = '#6b7280';
 const LIGHT = '#f1f5f9';
 const BORDER = '#e2e8f0';
 
-function amountInWords(n: number): string {
+export function amountInWords(n: number): string {
   if (n === 0) return 'Zéro';
   const units = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
   const tens = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante', 'soixante-dix', 'quatre-vingt', 'quatre-vingt-dix'];
@@ -44,7 +46,10 @@ export async function generateInvoicePDF(invoice: DataInvoice, company?: Partial
   let y = margin;
 
   // Primary header band
-  pdf.setFillColor(PRIMARY);
+  const isAvoir = (invoice as any).type === 'avoir';
+  const titleColor = isAvoir ? AVOIR_PRIMARY : PRIMARY;
+  const accentColor = isAvoir ? AVOIR_ACCENT : ACCENT;
+  pdf.setFillColor(isAvoir ? AVOIR_PRIMARY : PRIMARY);
   pdf.rect(0, 0, pw, 38, 'F');
   pdf.setTextColor('#ffffff');
   pdf.setFontSize(22);
@@ -53,20 +58,22 @@ export async function generateInvoicePDF(invoice: DataInvoice, company?: Partial
   pdf.setFontSize(8);
   pdf.setFont(FONT, 'normal');
   pdf.text(`NIF: ${c.nif || '—'}  |  RC: ${c.rc || '—'}  |  AI: ${c.ai || '—'}`, margin, 24);
+  if (c.nis) { pdf.text(`NIS: ${c.nis}`, margin + 100, 24); }
   pdf.text(`${c.address}  |  Tel: ${c.phone || '—'}  |  Email: ${c.email || '—'}`, margin, 30);
   if (c.iban) { pdf.text(`IBAN: ${c.iban}  |  ${c.bank || ''}`, margin, 36); }
 
   y = 52;
 
   // Invoice title & number
-  pdf.setDrawColor(ACCENT);
+  const titleText = isAvoir ? 'AVOIR' : 'FACTURE';
+  pdf.setDrawColor(accentColor);
   pdf.setLineWidth(1.5);
   pdf.line(margin, y, margin + 50, y);
   y += 2;
-  pdf.setTextColor(PRIMARY);
+  pdf.setTextColor(titleColor);
   pdf.setFontSize(24);
   pdf.setFont(FONT, 'bold');
-  pdf.text('FACTURE', margin, y + 6);
+  pdf.text(titleText, margin, y + 6);
   y += 14;
 
   // Invoice info + client side by side
@@ -85,12 +92,16 @@ export async function generateInvoicePDF(invoice: DataInvoice, company?: Partial
 
   pdf.setTextColor('#1e293b');
   const meta: [string, string][] = [
-    ['N° Facture', invoice.number],
+    [isAvoir ? 'N° Avoir' : 'N° Facture', invoice.number],
     ['Date d\'émission', invoice.issueDate],
     ['Date d\'échéance', invoice.dueDate],
     ['Devise', (invoice as any).currency || 'DZD'],
     ['Statut', invoice.status === 'Payée' ? 'Payée' : invoice.status === 'En attente' ? 'En attente' : 'En retard'],
   ];
+  const refInvoice = (invoice as any).originalInvoiceNumber;
+  if (isAvoir && refInvoice) {
+    meta.splice(1, 0, ['Facture d\'origine', refInvoice]);
+  }
   for (const [label, value] of meta) {
     pdf.setFont(FONT, 'normal');
     pdf.setFontSize(8);
@@ -161,7 +172,7 @@ export async function generateInvoicePDF(invoice: DataInvoice, company?: Partial
     const lineHT = item.quantity * item.unitPriceHT;
     pdf.text(formatAmount(lineHT), margin + 132 + 30, y + 3, { align: 'right' });
     pdf.setFont(FONT, 'bold');
-    const lineTTC = lineHT * (1 + item.tvaRate) + (invoice.timbre || 0) / Math.max(invoice.items.length, 1);
+    const lineTTC = lineHT * (1 + item.tvaRate);
     pdf.text(formatAmount(lineTTC), margin + 162 + 30, y + 3, { align: 'right' });
     y += rowH;
     rowNum++;
@@ -203,7 +214,7 @@ export async function generateInvoicePDF(invoice: DataInvoice, company?: Partial
   pdf.setFontSize(8);
   pdf.setFont(FONT, 'italic');
   pdf.setTextColor(GRAY);
-  const words = `Arrêtée la présente facture à la somme de : ${amountInWords(invoice.totalTTC)}`;
+  const words = `Arrêté${isAvoir ? ' l\'' : 'e la présente '}${isAvoir ? 'avoir' : 'facture'} à la somme de : ${amountInWords(invoice.totalTTC)}`;
   const splitWords = pdf.splitTextToSize(words, contentW - 20);
   pdf.text(splitWords, margin, y);
   y += splitWords.length * 4 + 4;
@@ -215,15 +226,22 @@ export async function generateInvoicePDF(invoice: DataInvoice, company?: Partial
   y += 6;
 
   // Payment info & QR code in a row
+  const isoDate = invoice.issueDate.split('T')[0];
   const qrData = [
     c.name,
     c.nif || '',
-    invoice.issueDate,
-    invoice.totalTTC.toFixed(2),
-    invoice.totalTVA.toFixed(2),
+    c.rc || '',
+    c.ai || '',
+    c.nis || '',
     invoice.number,
+    isoDate,
+    (invoice.totalHT || 0).toFixed(2),
+    (invoice.totalTVA || 0).toFixed(2),
+    (invoice.totalTTC || 0).toFixed(2),
+    (invoice.timbre || 0).toFixed(2),
   ].join('|');
-  const qrUri = await QRCode.toDataURL(qrData, { width: 80, margin: 1, color: { dark: PRIMARY, light: '#ffffff' } });
+  const qrColor = isAvoir ? AVOIR_PRIMARY : PRIMARY;
+  const qrUri = await QRCode.toDataURL(qrData, { width: 80, margin: 1, color: { dark: qrColor, light: '#ffffff' } });
 
   // Left: payment info
   pdf.setFont(FONT, 'bold');
@@ -248,7 +266,7 @@ export async function generateInvoicePDF(invoice: DataInvoice, company?: Partial
     pdf.addImage(qrUri, 'PNG', pw - margin - 42, qrY, 42, 42, undefined, 'FAST');
     pdf.setFontSize(6);
     pdf.setTextColor(GRAY);
-    pdf.text('Conforme DGI', pw - margin - 42 + 42 / 2, qrY + 47, { align: 'center' });
+    pdf.text('Facture électronique DGI', pw - margin - 42 + 42 / 2, qrY + 47, { align: 'center' });
   }
 
   y = Math.max(y + 10, 220);
@@ -293,8 +311,9 @@ export async function downloadInvoicePDF(invoice: DataInvoice, company?: Partial
   const blob = await generateInvoicePDF(invoice, company);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
+  const prefix = (invoice as any).type === 'avoir' ? 'Avoir' : 'Facture';
   a.href = url;
-  a.download = `Facture_${invoice.number.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+  a.download = `${prefix}_${invoice.number.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
   a.click();
   URL.revokeObjectURL(url);
 }

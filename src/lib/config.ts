@@ -17,6 +17,7 @@ export const COMPANY_CONFIG = {
   name: process.env.DEFAULT_COMPANY_NAME || 'Entreprise',
   address: process.env.DEFAULT_COMPANY_ADDRESS || '',
   nif: process.env.DEFAULT_COMPANY_NIF || '',
+  nis: process.env.DEFAULT_COMPANY_NIS || '',
   rc: process.env.DEFAULT_COMPANY_RC || '',
   ai: process.env.DEFAULT_COMPANY_AI || '',
   iban: process.env.DEFAULT_COMPANY_IBAN || '',
@@ -63,8 +64,9 @@ function generateSecret(): string {
     crypto.getRandomValues(a);
     return Array.from(a, (x) => x.toString(16)).join('');
   }
-  // Node.js fallback - crypto is the Node built-in
-  return require('crypto').randomBytes(32).toString('hex');
+  // Node.js fallback
+  const { randomBytes } = require('crypto');
+  return randomBytes(32).toString('hex');
 }
 
 export const SECURITY_CONFIG = {
@@ -236,6 +238,10 @@ export const TABLES = {
   BANK_TRANSACTIONS: 'bank_transactions',
   SETTINGS: 'settings',
   AUDIT_LOGS: 'audit_logs',
+  CONTRATS: 'contrats_travail',
+  FORMATIONS: 'formations',
+  PLANS_FORMATION: 'plans_formation',
+  ENTREPOTS: 'entrepots',
 } as const;
 
 export type UserRole = typeof USER_ROLES[keyof typeof USER_ROLES];

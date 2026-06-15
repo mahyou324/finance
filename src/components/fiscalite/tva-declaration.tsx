@@ -8,8 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Printer, Calculator } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
 import { localDatabase } from '@/lib/database';
+import { useAuth } from '@/components/providers/auth-provider';
 
 export function TvaDeclaration() {
+  const { company } = useAuth();
+  const c = company || { name: 'Entreprise', nif: '', rc: '' };
   const { toast } = useToast();
   const [ca19, setCa19] = useState(0);
   const [ca9, setCa9] = useState(0);
@@ -87,7 +90,7 @@ export function TvaDeclaration() {
     <Card>
       <CardHeader>
         <CardTitle>Déclaration de TVA</CardTitle>
-        <CardDescription>Calculez et préparez votre déclaration de la Taxe sur la Valeur Ajoutée.</CardDescription>
+        <CardDescription>{c.name} | NIF: {c.nif} | RC: {c.rc}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-4 rounded-lg border p-4">
@@ -151,9 +154,9 @@ export function TvaDeclaration() {
           <Button variant="outline" onClick={handleSave}>
             Enregistrer
           </Button>
-          <Button variant="outline">
+          <Button variant="outline" onClick={() => window.print()}>
             <Printer className="mr-2 h-4 w-4" />
-            Générer le PDF
+            Imprimer
           </Button>
         </div>
       </CardFooter>

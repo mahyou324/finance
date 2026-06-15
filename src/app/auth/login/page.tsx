@@ -131,6 +131,7 @@ export default function LoginPage() {
           <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
             <LockKeyhole className="w-6 h-6 text-primary" />
           </div>
+          <h1 className="sr-only text-xl font-semibold leading-none tracking-tight font-headline">Connexion</h1>
           <CardTitle className="text-xl font-headline">Connexion</CardTitle>
           <CardDescription>{language === 'ar' ? 'أدخل بيانات دخولك' : 'Entrez vos identifiants pour continuer'}</CardDescription>
         </CardHeader>

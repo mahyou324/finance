@@ -1,6 +1,11 @@
 import { getDatabase, closeDatabase } from './database';
 import { v4 as uuid } from 'uuid';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
+
+function generateTempPassword(): string {
+  return crypto.randomBytes(16).toString('hex');
+}
 
 function seed() {
   const db = getDatabase();
@@ -13,6 +18,7 @@ function seed() {
   const companyId = uuid();
   const adminId = uuid();
   const now = new Date().toISOString();
+  const tempPassword = generateTempPassword();
 
   // Company
   db.prepare(`INSERT INTO companies (id, name, address, phone, email, nif, rc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -20,7 +26,7 @@ function seed() {
 
   // Admin user
   const salt = bcrypt.genSaltSync(10);
-  const hash = bcrypt.hashSync('admin123', salt);
+  const hash = bcrypt.hashSync(tempPassword, salt);
   db.prepare(`INSERT INTO users (id, company_id, username, email, password_hash, salt, role, full_name, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(adminId, companyId, 'admin', 'admin@forsa.dz', hash, salt, 'super_admin', 'Admin Forsa', 1, now, now);
 
@@ -104,7 +110,8 @@ function seed() {
   }
 
   console.log(`✓ Seed complete: 1 company, 1 admin, ${clients.length} clients, ${suppliers.length} suppliers, ${products.length} products, ${employees.length} employees, 10 invoices, ${banks.length} bank accounts`);
-  console.log('  Admin login: admin@forsa.dz / admin123');
+  console.log(`  Admin login: admin@forsa.dz / ${tempPassword}`);
+  console.log('  ⚠️  CHANGE THIS PASSWORD IMMEDIATELY AFTER FIRST LOGIN');
 
   closeDatabase();
 }

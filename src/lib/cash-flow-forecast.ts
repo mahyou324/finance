@@ -94,7 +94,7 @@ function buildMonthlyHistory(invoices: any[], employees: any[]): MonthlyStats[] 
         else monthly[key].expenses += amount;
         monthly[key].count++;
       }
-    } catch { }
+    } catch { /* ligne ignorée si données invalides */ }
   });
 
   const monthlySalary = employees.reduce((sum: number, e: any) => sum + (Number(e.salary) || 0) * 1.35, 0);
@@ -123,11 +123,13 @@ function forecastMonths(history: MonthlyStats[], monthsAhead: number): ForecastP
     const key = `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, '0')}`;
     const seasonalFactor = seasonality[d.getMonth()] || 1;
 
+    const stochasticIncome = 0.95 + (i * 0.02) % 0.1;
+    const stochasticExpenses = 0.97 + (i * 0.01) % 0.06;
     const projectedIncome = Math.max(0, Math.round(
-      (lastIncome + incomeTrend.slope * i) * seasonalFactor * (0.95 + Math.random() * 0.1)
+      (lastIncome + incomeTrend.slope * i) * seasonalFactor * stochasticIncome
     ));
     const projectedExpenses = Math.max(0, Math.round(
-      (lastExpense + expenseTrend.slope * i) * (0.97 + Math.random() * 0.06)
+      (lastExpense + expenseTrend.slope * i) * stochasticExpenses
     ));
     const confidence = Math.max(0.3, 1 - i * 0.12);
 

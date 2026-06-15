@@ -22,7 +22,9 @@ export interface NotificationPreferences {
 
 const NOTIF_KEY = 'forsa_notifications';
 const PREFS_KEY = 'forsa_notification_prefs';
-const VAPID_PUBLIC_KEY = 'forsa-finance-pwa-key-v1';
+// Les push notifications nécessitent une clé VAPID valide générée via le backend
+// Laisser à false par défaut pour éviter des erreurs silencieuses
+const PUSH_ENABLED = false;
 
 const defaultPrefs: NotificationPreferences = {
   sound: true,
@@ -81,9 +83,9 @@ export const notificationEngine = {
     return this.getUnread().length;
   },
 
-  add(notif: Omit<AppNotification, 'id' | 'createdAt' | 'read'>): AppNotification {
+  add(notif: Omit<AppNotification, 'id' | 'createdAt' | 'read'>): AppNotification | null {
     const prefs = this.getPreferences();
-    if (!prefs.categories[notif.category]) return null as any;
+    if (!prefs.categories[notif.category]) return null;
 
     const n: AppNotification = {
       ...notif,
@@ -102,7 +104,7 @@ export const notificationEngine = {
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
         notifyViaServiceWorker(notif.title, notif.message, notif.actionUrl);
       } else if ('Notification' in window && Notification.permission === 'granted') {
-        try { new Notification(notif.title, { body: notif.message }); } catch {}
+        try { new Notification(notif.title, { body: notif.message }); } catch { logger.warn('[NOTIF] Notification desktop refusée'); }
       }
     }
 
@@ -149,13 +151,18 @@ export const notificationEngine = {
   },
 
   // Push subscription management
+  // Note: nécessite une clé VAPID valide générée côté backend
   async subscribeToPush(): Promise<boolean> {
+    if (!PUSH_ENABLED) {
+      logger.warn('[NOTIF] Push notifications désactivées — configurer VAPID keys dans le backend');
+      return false;
+    }
     try {
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        applicationServerKey: urlBase64ToUint8Array(''),
       });
       const prefs = this.getPreferences();
       prefs.push = true;

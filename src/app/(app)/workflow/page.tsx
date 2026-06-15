@@ -62,14 +62,24 @@ export default function WorkflowPage() {
     refresh(); toast({ title: 'Demande rejetée' }); setSelectedReq(null); setRejectComment('');
   };
 
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const isApprover = (req: WorkflowRequest) => {
     if (!user) return false;
+    if (req.status !== 'en_attente') return false;
     const step = req.steps[req.currentLevel - 1];
-    return step && user.role === step.approverRole && req.status === 'en_attente' && req.requesterId !== user.id;
+    if (!step) return false;
+    if (isAdmin) return true;
+    return user.role === step.approverRole && req.requesterId !== user.id;
   };
 
   const myRequests = requests.filter(r => r.requesterId === user?.id);
-  const pendingApprovals = requests.filter(r => r.status === 'en_attente' && r.requesterId !== user?.id && r.steps[r.currentLevel - 1]?.approverRole === user?.role);
+  const pendingApprovals = requests.filter(r => {
+    if (r.status !== 'en_attente') return false;
+    if (r.requesterId === user?.id) return false;
+    const step = r.steps[r.currentLevel - 1];
+    if (!step) return false;
+    return user?.role === step.approverRole || user?.role === 'admin' || user?.role === 'super_admin';
+  });
   const allApproved = requests.filter(r => r.status === 'approuve');
 
   const workflowColumns = [
@@ -165,7 +175,7 @@ export default function WorkflowPage() {
                 emptyMessage="Aucune demande en attente"
               />
             ) : pendingApprovals.length === 0 ? <Card><CardContent className="p-6 text-center text-xs text-muted-foreground"><CheckCircle2 className="h-8 w-8 mx-auto mb-2 opacity-50" />Aucune demande en attente</CardContent></Card> :
-              pendingApprovals.map(req => <RequestCard key={req.id} req={req} onClick={setSelectedReq} />)
+              pendingApprovals.map(req => <div key={req.id}><RequestCard req={req} onClick={setSelectedReq} />{user && <div className="px-3 pb-2"><ApproveRejectButtons req={req} user={user} onAction={refresh} /></div>}</div>)
             }
           </TabsContent>
 
@@ -247,5 +257,28 @@ function RequestCard({ req, onClick }: { req: WorkflowRequest; onClick: (r: Work
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function ApproveRejectButtons({ req, user, onAction }: { req: WorkflowRequest; user: { id: string; role: string; first_name: string; last_name: string }; onAction: () => void }) {
+  const { toast } = useToast();
+  const [comment, setComment] = useState('');
+  const isAdmin = user.role === 'admin' || user.role === 'super_admin';
+  const step = req.steps[req.currentLevel - 1];
+  const canAct = isAdmin || (step && user.role === step.approverRole && req.requesterId !== user.id);
+  if (!canAct || req.status !== 'en_attente') return null;
+  return (
+    <div className="flex items-center gap-2 mt-2" onClick={e => e.stopPropagation()}>
+      <Button size="sm" className="h-7 text-xs" onClick={() => {
+        const result = approveRequest(req.id, user.id, `${user.first_name} ${user.last_name}`);
+        if (result) { onAction(); toast({ title: 'Approuvée' }); } else toast({ variant: 'destructive', title: 'Erreur' });
+      }}><ThumbsUp className="h-3 w-3 mr-1" />Approuver</Button>
+      <Input className="h-7 text-xs w-36" placeholder="Commentaire..." value={comment} onChange={e => setComment(e.target.value)} />
+      <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => {
+        if (!comment.trim()) { toast({ variant: 'destructive', title: 'Commentaire requis' }); return; }
+        rejectRequest(req.id, user.id, `${user.first_name} ${user.last_name}`, comment);
+        onAction(); toast({ title: 'Rejetée' }); setComment('');
+      }}><ThumbsDown className="h-3 w-3 mr-1" />Rejeter</Button>
+    </div>
   );
 }
