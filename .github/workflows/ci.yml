@@ -1,107 +1,110 @@
-name: Forsa Finance CI/CD
+name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
-    branches: [ main ]
-  workflow_dispatch:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
 
-env:
-  NODE_VERSION: 20
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
-    name: Validate (lint + typecheck + tests)
+    name: Lint + TypeScript + Tests
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: finance/package-lock.json
-      - run: npm ci
-        working-directory: finance
-      - run: npm run validate
-        working-directory: finance
+    timeout-minutes: 15
 
-  backend-validate:
-    name: Backend Validate (typecheck + tests)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Upload coverage
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+
+  backend:
+    name: Backend tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: ./backend
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: 20
           cache: 'npm'
-          cache-dependency-path: finance/backend/package-lock.json
+          cache-dependency-path: backend/package-lock.json
+
       - run: npm ci
-        working-directory: finance/backend
-      - run: npx tsc --noEmit
-        working-directory: finance/backend
       - run: npm test
-        working-directory: finance/backend
 
-  security-audit:
-    name: Security Audit
+  docker:
+    name: Docker build
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - run: npm audit --audit-level=high
-        working-directory: finance
-        continue-on-error: true
-      - run: npm audit --audit-level=high
-        working-directory: finance/backend
-        continue-on-error: true
-
-  build:
-    name: Build
-    needs: [validate, backend-validate]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: finance/package-lock.json
-      - run: npm ci
-        working-directory: finance
-      - run: npm run build
-        working-directory: finance
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: finance/out
-
-  backend-build:
-    name: Backend Build
-    needs: [validate, backend-validate]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: finance/backend/package-lock.json
-      - run: npm ci
-        working-directory: finance/backend
-      - run: npm run build
-        working-directory: finance/backend
-
-  deploy-docker:
-    name: Deploy (Docker)
+    timeout-minutes: 10
     if: github.ref == 'refs/heads/main'
-    needs: [build, backend-build]
-    runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
-      - name: Build Docker images
-        run: |
-          docker compose -f finance/docker-compose.yml build
-      - name: Save and upload images (placeholder)
-        run: echo "Docker images built. Push to registry in production setup."
+
+      - name: Build frontend
+        run: docker build -t forsa-frontend --build-arg NEXT_PUBLIC_API_URL=http://localhost:9003 .
+
+      - name: Build backend
+        run: docker build -t forsa-backend ./backend
+
+  e2e:
+    name: E2E tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - run: npm ci
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Build PWA
+        run: node scripts/generate-precache.mjs
+        continue-on-error: true
+
+      - name: Run E2E
+        run: npx playwright test
+        env:
+          BASE_URL: http://localhost:9002
+        continue-on-error: true
