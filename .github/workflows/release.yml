@@ -69,7 +69,7 @@ jobs:
             ghcr.io/${{ github.repository }}/backend:latest
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Forsa Finance ${{ steps.version.outputs.tag }}
           generate_release_notes: true
