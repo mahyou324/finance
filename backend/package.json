@@ -18,7 +18,7 @@
     "express": "^4.21.2",
     "express-rate-limit": "^8.5.2",
     "jsonwebtoken": "^9.0.3",
-    "multer": "^2.1.1",
+    "multer": "^2.2.0",
     "nodemailer": "^8.0.10",
     "speakeasy": "^2.0.0",
     "uuid": "^11.1.0"
