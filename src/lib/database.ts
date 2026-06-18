@@ -119,10 +119,7 @@ class LocalDatabase {
 
   initializeDefaultData(): void {
     this.getAdapter().initializeDefaultData();
-    this.initializeEmployees();
-    if (typeof process === 'undefined' || !process.env.VITEST) {
-      this.seedDemoData();
-    }
+    // Données démo déplacées vers src/lib/demo-data.ts → appel manuel via bouton dashboard
   }
 
   private seedDemoData(): void {

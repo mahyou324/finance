@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, AreaChart, Area } from 'recharts';
 import { ChartContainer, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { DollarSign, TrendingUp, CreditCard, Package, Target, Wallet, Receipt, AlertCircle, Download, Users, Brain } from 'lucide-react';
+import { DollarSign, TrendingUp, CreditCard, Package, Target, Wallet, Receipt, AlertCircle, Download, Users, Brain, Database, Loader2 } from 'lucide-react';
 import { exportToExcelSimple } from '@/lib/export-utils';
 import { localDatabase } from '@/lib/database';
 import { STOCK_CONFIG } from '@/lib/config';
 import { ForzaAIDashboard } from '@/components/dashboard/forza-ai-dashboard';
 import { KpiCard } from '@/components/dashboard/kpi-card';
 import { toDashboardInvoice, toDashboardEmployee, toDashboardProduct } from '@/lib/seed-mapper';
+import { loadDemoData } from '@/lib/demo-data';
 import type { DashboardInvoice, DashboardEmployee, DashboardProduct } from '@/lib/seed-mapper';
 import type { DbClient, DbCrmLead, DbPurchaseOrder, DbProject, DbEmployee, DbProduct, DbInvoice } from '@/types/database';
 
@@ -33,6 +34,7 @@ export default function DashboardPage() {
   const [purchaseOrders, setPurchaseOrders] = useState<DbPurchaseOrder[]>([]);
   const [projects, setProjects] = useState<DbProject[]>([]);
   const [loading, setLoading] = useState(true);
+  const [seeding, setSeeding] = useState(false);
 
   useEffect(() => {
     const load = () => {
@@ -43,7 +45,7 @@ export default function DashboardPage() {
       setLeads(localDatabase.getTable('crm_leads'));
       setPurchaseOrders(localDatabase.getTable('purchase_orders'));
       setProjects(localDatabase.getTable('projects'));
-      setLoading(false);
+      setLoading(false); setSeeding(false);
     };
     load(); window.addEventListener('forsa-db-changed', load);
     return () => window.removeEventListener('forsa-db-changed', load);
@@ -79,7 +81,49 @@ export default function DashboardPage() {
 
   const recentInvoices = useMemo(() => [...invoices].sort((a, b) => new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime()).slice(0, 4), [invoices]);
 
+  const isEmpty = invoices.length === 0 && clients.length === 0 && employees.length === 0;
+
+  const handleSeedDemo = () => {
+    setSeeding(true);
+    loadDemoData();
+    setTimeout(() => { setSeeding(false); }, 800);
+  };
+
   if (loading) return <div className="flex items-center justify-center h-64"><div className="flex flex-col items-center gap-2"><div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" /><p className="text-xs text-muted-foreground">Chargement...</p></div></div>;
+
+  if (isEmpty) return (
+    <div className="flex flex-col items-center justify-center min-h-[70vh] gap-6">
+      <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+        <Database className="h-8 w-8 text-primary" />
+      </div>
+      <div className="text-center max-w-md">
+        <h2 className="text-xl font-bold mb-1">Bienvenue sur Forsa Finance</h2>
+        <p className="text-sm text-muted-foreground">
+          Votre ERP de gestion. Commencez par charger des données de démonstration
+          pour explorer toutes les fonctionnalités.
+        </p>
+      </div>
+      <div className="flex gap-3">
+        <Button size="lg" onClick={handleSeedDemo} disabled={seeding}>
+          {seeding ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Database className="mr-2 h-4 w-4" />}
+          {seeding ? 'Chargement en cours...' : 'Charger les données démo'}
+        </Button>
+      </div>
+      <div className="grid grid-cols-3 gap-4 mt-4 text-center">
+        {[
+          ['📊', '10 Clients', 'PME algériennes avec NIF/RC'],
+          ['🧾', '12 Factures', 'Différents statuts et montants'],
+          ['👥', '5 Employés', 'Fiches complètes avec salaires'],
+        ].map(([icon, title, desc]) => (
+          <div key={title} className="p-3 rounded-lg bg-muted/30">
+            <div className="text-lg mb-1">{icon}</div>
+            <div className="text-xs font-semibold">{title}</div>
+            <div className="text-[10px] text-muted-foreground">{desc}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-4 pb-6">
